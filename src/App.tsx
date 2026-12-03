@@ -155,7 +155,7 @@ function App() {
                 <span className="tft-rank">{String(index + 1).padStart(2, '0')}</span>
                 <span className="tft-comp-title">
                   <span className="tft-comp-name">{comp.name}</span>
-                  <span className="tft-traits">{(comp.traitItems?.length ? comp.traitItems : comp.traits.map(name => ({ apiName: name, name }))).slice(0, 4).map(trait => <span className="tft-trait" key={trait.apiName} title={trait.name}>{trait.image && <img src={trait.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}<span>{trait.name}</span></span>)}</span>
+                  <span className="tft-traits">{(comp.traitItems?.length ? comp.traitItems : comp.traits.map(name => ({ apiName: name, name, image: undefined as string | undefined }))).slice(0, 4).map(trait => <span className="tft-trait" key={trait.apiName} title={trait.name}>{trait.image && <img src={trait.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}<span>{trait.name}</span></span>)}</span>
                 </span>
                 <span className="tft-units">{comp.units.map(unit => (
                   <span className="tft-unit" key={unit.apiName} {...tip(unit.name, unit.cost ? `${unit.cost} PO` : undefined)}><span className="tft-unit-fallback">{unit.name.slice(0, 1)}</span>{unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}{unit.cost != null && <span className="tft-unit-cost">{unit.cost}</span>}</span>

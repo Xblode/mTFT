@@ -79,13 +79,26 @@ for (const directory of directories) await mkdir(path.join(OUT, directory), { re
 const champions = {}
 const championRows = (setData.champions ?? []).filter(champ => champ?.apiName && champ?.name)
 let missingChampions = 0
+const missingChampionNames = []
+const otherSetIcons = new Map()
+for (const set of sets) {
+  for (const champ of set.champions ?? []) {
+    const key = slug(champ.name)
+    if (key && !otherSetIcons.has(key)) otherSetIcons.set(key, [normaliseImageUrl(champ.squareIcon), normaliseImageUrl(champ.icon)])
+  }
+}
 await mapLimit(championRows, 10, async champ => {
   const key = safe(champ.apiName)
   const target = path.join(OUT, 'champions', key)
   // MetaTFT's own champion artwork is preferred; CDragon square portraits are the fallback.
   const metaTftImage = `https://cdn.metatft.com/file/metatft/championsplashes/tft${setNumber ?? ''}_${slug(champ.name)}.png`
-  const image = await downloadImage([metaTftImage, normaliseImageUrl(champ.squareIcon), normaliseImageUrl(champ.icon)], target)
-  if (!image) { missingChampions++; return }
+  const image = await downloadImage([
+    metaTftImage,
+    normaliseImageUrl(champ.squareIcon),
+    normaliseImageUrl(champ.icon),
+    ...(otherSetIcons.get(slug(champ.name)) ?? []),
+  ], target)
+  if (!image) { missingChampions++; missingChampionNames.push(champ.apiName); return }
   champions[champ.apiName] = {
     name: champ.name,
     image,
@@ -132,4 +145,4 @@ await writeFile(path.join(OUT, 'catalog.json'), JSON.stringify({
 
 console.log(`Set: ${setKey || setData.mutator || setData.number}`)
 console.log(`Champions: ${Object.keys(champions).length}/${championRows.length} · traits: ${Object.keys(traits).length}/${traitRows.length} · items: ${Object.keys(items).length}/${itemRows.length}`)
-console.log(`Éléments sans image : champions ${missingChampions}, traits ${missingTraits}, objets ${missingItems}`)
+console.log(`Éléments sans image : champions ${missingChampions} (${missingChampionNames.join(', ')}), traits ${missingTraits}, objets ${missingItems}`)

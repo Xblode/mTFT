@@ -1,52 +1,135 @@
-import { mkdir, readFile, writeFile, access } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const ROOT = process.cwd()
 const OUT = path.join(ROOT, 'public', 'assets')
-const SOURCE = 'https://raw.communitydragon.org/latest/cdragon/tft/en_us.json'
+const CDRAGON = 'https://raw.communitydragon.org/latest/cdragon/tft/en_us.json'
+const METATFT = 'https://api-hc.metatft.com/tft-comps-api/comps_data?queue=1100'
 
-const data = await fetch(SOURCE).then(response => {
-  if (!response.ok) throw new Error(`CommunityDragon: HTTP ${response.status}`)
+async function getJson(url) {
+  const response = await fetch(url, { headers: { Accept: 'application/json' } })
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`)
   return response.json()
-})
-await mkdir(path.join(OUT, 'champions'), { recursive: true })
-await mkdir(path.join(OUT, 'items'), { recursive: true })
+}
 
-const safe = value => String(value).replace(/[^a-zA-Z0-9_-]/g, '_')
-const downloadOnce = async (remote, target) => {
-  try { await access(target); return true } catch {}
-  if (!remote) return false
-  const response = await fetch(remote)
-  if (!response.ok) return false
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (!bytes.length) return false
-  await writeFile(target, bytes)
-  return true
-}
-const gameUrl = value => {
+const safe = value => String(value ?? 'asset').normalize('NFKD').replace(/[^a-zA-Z0-9_-]/g, '_')
+const slug = value => String(value ?? '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '')
+const normaliseImageUrl = value => {
   if (!value) return null
-  if (/^https?:\/\//i.test(value)) return value
-  return 'https://raw.communitydragon.org/latest/game/' + String(value).replace(/^\/+/, '').toLowerCase().replaceAll(' ', '%20')
+  if (/^https?:\/\//i.test(value)) return value.replace(/\.(tex|dds)(\?.*)?$/i, '.png$2')
+  const original = String(value).replace(/^\/+/, '').replaceAll(' ', '%20')
+  const pluginAsset = /^lol-game-data\/assets\//i.test(original)
+  const clean = original.replace(/^lol-game-data\/assets\//i, '')
+  const base = pluginAsset
+    ? 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/'
+    : 'https://raw.communitydragon.org/latest/game/'
+  return (base + clean.toLowerCase()).replace(/\.(tex|dds)(\?.*)?$/i, '.png$2')
 }
+const extensionFor = type => type?.includes('webp') ? 'webp' : type?.includes('jpeg') ? 'jpg' : 'png'
+
+async function downloadImage(candidates, targetBase) {
+  for (const url of [...new Set(candidates.filter(Boolean))]) {
+    try {
+      const response = await fetch(url, { headers: { 'User-Agent': 'mTFT-asset-sync/1.0' } })
+      if (!response.ok) continue
+      const type = response.headers.get('content-type') ?? ''
+      if (!type.startsWith('image/')) continue
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.length < 100) continue
+      const extension = extensionFor(type)
+      const target = targetBase + '.' + extension
+      await writeFile(target, bytes)
+      return '/' + path.relative(ROOT, target).replaceAll(path.sep, '/').replace(/^public\//, '')
+    } catch (error) {
+      // Continue with the next URL; a missing MetaTFT mirror should not block CDragon.
+    }
+  }
+  return undefined
+}
+
+async function mapLimit(values, limit, mapper) {
+  const results = new Array(values.length)
+  let cursor = 0
+  await Promise.all(Array.from({ length: Math.min(limit, values.length) }, async () => {
+    while (cursor < values.length) {
+      const index = cursor++
+      results[index] = await mapper(values[index], index)
+    }
+  }))
+  return results
+}
+
+const [gameData, meta] = await Promise.all([
+  getJson(CDRAGON),
+  getJson(METATFT).catch(() => ({})),
+])
+const setKey = String(meta?.tft_set ?? meta?.results?.data?.tft_set ?? '')
+const setNumber = setKey.match(/\d+/)?.[0]
+const sets = Array.isArray(gameData.setData) ? gameData.setData : []
+const setData = sets.find(set =>
+  (setNumber && String(set.number ?? '') === setNumber) ||
+  String(set.mutator ?? '').toLowerCase().replace(/[^a-z0-9]/g, '') === setKey.toLowerCase().replace(/[^a-z0-9]/g, '')
+) ?? sets.at(-1)
+
+if (!setData) throw new Error('Impossible de trouver le set actif dans CommunityDragon.')
+
+const directories = ['champions', 'traits', 'items']
+for (const directory of directories) await mkdir(path.join(OUT, directory), { recursive: true })
 
 const champions = {}
-for (const set of data.setData ?? []) {
-  for (const champ of set.champions ?? []) {
-    if (!champ.apiName) continue
-    const filename = safe(champ.apiName) + '.png'
-    const local = '/assets/champions/' + filename
-    const ok = await downloadOnce(gameUrl(champ.squareIcon ?? champ.icon), path.join(OUT, 'champions', filename))
-    if (ok) champions[champ.apiName] = { name: champ.name ?? champ.apiName, image: local, cost: champ.cost, traits: champ.traits ?? [] }
+const championRows = (setData.champions ?? []).filter(champ => champ?.apiName && champ?.name)
+let missingChampions = 0
+await mapLimit(championRows, 10, async champ => {
+  const key = safe(champ.apiName)
+  const target = path.join(OUT, 'champions', key)
+  // MetaTFT's own champion artwork is preferred; CDragon square portraits are the fallback.
+  const metaTftImage = `https://cdn.metatft.com/file/metatft/championsplashes/tft${setNumber ?? ''}_${slug(champ.name)}.png`
+  const image = await downloadImage([metaTftImage, normaliseImageUrl(champ.squareIcon), normaliseImageUrl(champ.icon)], target)
+  if (!image) { missingChampions++; return }
+  champions[champ.apiName] = {
+    name: champ.name,
+    image,
+    cost: champ.cost,
+    traits: Array.isArray(champ.traits) ? champ.traits : [],
   }
-}
+})
+
+const traits = {}
+const traitRows = (setData.traits ?? []).filter(trait => trait?.apiName && trait?.name)
+let missingTraits = 0
+await mapLimit(traitRows, 10, async trait => {
+  const key = safe(trait.apiName)
+  const image = await downloadImage([normaliseImageUrl(trait.icon)], path.join(OUT, 'traits', key))
+  if (!image) { missingTraits++; return }
+  traits[trait.apiName] = { name: trait.name, image }
+})
+
+const itemRows = (gameData.items ?? []).filter(item =>
+  item?.apiName && item?.name && item?.icon &&
+  /item/i.test(String(item.apiName)) &&
+  !/augment|consumable|emote/i.test(String(item.apiName))
+)
 const items = {}
-for (const item of data.items ?? []) {
-  if (!item.apiName) continue
-  const filename = safe(item.apiName) + '.png'
-  const local = '/assets/items/' + filename
-  const ok = await downloadOnce(gameUrl(item.icon), path.join(OUT, 'items', filename))
-  if (ok) items[item.apiName] = { name: item.name ?? item.apiName, image: local, description: item.desc ?? '' }
-}
-await writeFile(path.join(OUT, 'catalog.json'), JSON.stringify({ champions, items }, null, 2))
-console.log(`Catalogue local prêt : ${Object.keys(champions).length} champions, ${Object.keys(items).length} objets.`)
-console.log('Les fichiers déjà présents ont été conservés : seuls les nouveaux assets sont téléchargés.')
+let missingItems = 0
+await mapLimit(itemRows, 12, async item => {
+  const key = safe(item.apiName)
+  const image = await downloadImage([normaliseImageUrl(item.icon)], path.join(OUT, 'items', key))
+  if (!image) { missingItems++; return }
+  items[item.apiName] = {
+    name: item.name,
+    image,
+    description: item.desc ?? '',
+    id: item.id ?? null,
+  }
+})
+
+await writeFile(path.join(OUT, 'catalog.json'), JSON.stringify({
+  set: setKey || setData.mutator || setData.number,
+  champions,
+  traits,
+  items,
+}, null, 2))
+
+console.log(`Set: ${setKey || setData.mutator || setData.number}`)
+console.log(`Champions: ${Object.keys(champions).length}/${championRows.length} · traits: ${Object.keys(traits).length}/${traitRows.length} · items: ${Object.keys(items).length}/${itemRows.length}`)
+console.log(`Éléments sans image : champions ${missingChampions}, traits ${missingTraits}, objets ${missingItems}`)

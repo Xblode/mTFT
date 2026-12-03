@@ -155,10 +155,10 @@ function App() {
                 <span className="tft-rank">{String(index + 1).padStart(2, '0')}</span>
                 <span className="tft-comp-title">
                   <span className="tft-comp-name">{comp.name}</span>
-                  <span className="tft-traits">{comp.traits.slice(0, 4).map(trait => <span className="tft-trait" key={trait}>{trait}</span>)}</span>
+                  <span className="tft-traits">{(comp.traitItems?.length ? comp.traitItems : comp.traits.map(name => ({ apiName: name, name }))).slice(0, 4).map(trait => <span className="tft-trait" key={trait.apiName} title={trait.name}>{trait.image && <img src={trait.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}<span>{trait.name}</span></span>)}</span>
                 </span>
                 <span className="tft-units">{comp.units.map(unit => (
-                  <span className="tft-unit" key={unit.apiName} style={unit.image ? { backgroundImage: `url("${unit.image}")` } : undefined} {...tip(unit.name, unit.cost ? `${unit.cost} PO` : undefined)}>{!unit.image && unit.name.slice(0, 1)}{unit.cost != null && <span className="tft-unit-cost">{unit.cost}</span>}</span>
+                  <span className="tft-unit" key={unit.apiName} {...tip(unit.name, unit.cost ? `${unit.cost} PO` : undefined)}><span className="tft-unit-fallback">{unit.name.slice(0, 1)}</span>{unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}{unit.cost != null && <span className="tft-unit-cost">{unit.cost}</span>}</span>
                 ))}</span>
                 <span className="tft-metric"><span>AVG</span><strong>{comp.avgPlacement.toFixed(2)}</strong></span>
                 <span className="tft-metric"><span>TOP 4</span><strong>{comp.topFour != null ? `${(comp.topFour * 100).toFixed(1)} %` : '—'}</strong></span>
@@ -179,7 +179,7 @@ function App() {
                         .sort((a, b) => b.unitItem.item_pick - a.unitItem.item_pick).slice(0, 3)
                       return (
                         <div className="tft-detail-unit" key={unit.apiName}>
-                          <div className="tft-detail-avatar" style={unit.image ? { backgroundImage: `url("${unit.image}")` } : undefined} {...tip([unit.name, unit.description ?? '', unit.traits.join(', ')].filter(Boolean).join(' · '))}>{!unit.image && unit.name.slice(0, 1)}</div>
+                          <div className="tft-detail-avatar" {...tip([unit.name, unit.description ?? '', unit.traits.join(', ')].filter(Boolean).join(' · '))}><span>{unit.name.slice(0, 1)}</span>{unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}</div>
                           <div className="tft-detail-body">
                             <div className="tft-detail-heading"><strong>{unit.name}</strong><small>{unit.cost != null ? `${unit.cost} PO` : '—'}</small></div>
                             <div className="tft-star-rates">{[3, 2, 1].map(star => {
@@ -191,7 +191,7 @@ function App() {
                               return <div className="tft-item-build" key={build.itemNames} {...tip(`${ids.map(id => getItem(id).name).join(' + ')} · ${(Number(unitItem.item_pick ?? 0) * 100).toFixed(1)} %`)}>
                                 {ids.map(id => {
                                   const item = getItem(id)
-                                  return item.image ? <img key={id} src={item.image} alt={item.name} title={item.description || item.name} /> : <span key={id}>{item.name}</span>
+                                  return item.image ? <img key={id} src={item.image} alt={item.name} title={item.description || item.name} loading="lazy" onError={event => { event.currentTarget.replaceWith(document.createTextNode(item.name)) }} /> : <span key={id}>{item.name}</span>
                                 })}
                               </div>
                             })}</div>}

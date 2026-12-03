@@ -27,9 +27,9 @@
 .tft-comp-title{min-width:0;display:flex;flex-direction:column;gap:3px}
 .tft-comp-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--fs-md);font-weight:500;color:var(--t1)}
 .tft-traits{display:flex;gap:4px;overflow:hidden}
-.tft-trait{padding:1px 5px;border-radius:var(--r-tag);background:var(--c1);color:var(--t3);font-size:var(--fs-xs);white-space:nowrap}
+.tft-trait{display:inline-flex;align-items:center;gap:4px;padding:1px 5px;border-radius:var(--r-tag);background:var(--c1);color:var(--t3);font-size:var(--fs-xs);white-space:nowrap;min-width:0}.tft-trait img{width:15px;height:15px;flex:none;object-fit:contain}
 .tft-units{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden}
-.tft-unit{position:relative;flex:none;width:30px;height:30px;border-radius:var(--r-tag);border:1px solid var(--line2);background:var(--c1);background-size:cover;background-position:center;display:grid;place-items:center;color:var(--t2);font-size:var(--fs-xs)}
+.tft-unit{position:relative;flex:none;width:30px;height:30px;overflow:hidden;border-radius:var(--r-tag);border:1px solid var(--line2);background:var(--c1);display:grid;place-items:center;color:var(--t2);font-size:var(--fs-xs)}.tft-unit>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tft-unit-fallback{position:relative;z-index:0}
 .tft-unit-cost{position:absolute;right:-4px;bottom:-4px;min-width:13px;height:13px;padding:0 2px;border-radius:4px;background:var(--c4);border:1px solid var(--c2);color:var(--t1);font-size:9px;line-height:11px;text-align:center}
 .tft-metric{display:flex;flex-direction:column;gap:2px}
 .tft-metric span{font-size:var(--fs-xs);color:var(--t3)}
@@ -40,7 +40,7 @@
 .tft-details h3{margin:0 0 10px;font-size:var(--fs-sm);font-weight:600;color:var(--t2)}
 .tft-detail-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 16px}
 .tft-detail-unit{display:flex;align-items:flex-start;gap:8px;min-width:0;padding:6px;border-radius:var(--r-ctl)}
-.tft-detail-avatar{width:32px;height:32px;flex:none;border:1px solid var(--line);border-radius:var(--r-tag);background:var(--c2);background-size:cover;background-position:center;display:grid;place-items:center;color:var(--t2);font-size:var(--fs-xs)}
+.tft-detail-avatar{position:relative;width:32px;height:32px;flex:none;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-tag);background:var(--c2);display:grid;place-items:center;color:var(--t2);font-size:var(--fs-xs)}.tft-detail-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tft-detail-body{flex:1;min-width:0}
 .tft-detail-heading{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .tft-detail-heading strong{font-size:var(--fs-md);font-weight:500}

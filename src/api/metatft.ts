@@ -1,7 +1,8 @@
 export type Champion = { apiName: string; name: string; cost?: number; image?: string; traits: string[]; description?: string }
+export type Trait = { apiName: string; name: string; image?: string }
 export type Item = { apiName: string; name: string; image?: string; description?: string }
 export type CompUnit = Champion
-export type Comp = { id: string; clusterId: string; name: string; units: CompUnit[]; traits: string[]; avgPlacement: number; topFour?: number; winRate?: number; games: number; pickRate: number; itemNames: string[] }
+export type Comp = { id: string; clusterId: string; name: string; units: CompUnit[]; traits: string[]; traitItems: Trait[]; avgPlacement: number; topFour?: number; winRate?: number; games: number; pickRate: number; itemNames: string[] }
 export type UnitStat = { unit: string; tiers: { tier: number; avg: number; count: number; pcnt: number }[]; num_items: { num_items: number; avg: number; count: number; pcnt: number }[]; avg: number; count: number; pcnt: number }
 export type UnitItemStat = { units: string; avg: number; item_pick: number }
 export type ItemBuildStat = { itemNames: string; units: UnitItemStat[] }
@@ -19,8 +20,14 @@ async function getJson<T>(url: string): Promise<T> {
 }
 function iconUrl(path?: string): string | undefined {
   if (!path) return undefined
-  if (/^https?:\/\//i.test(path)) return path
-  return `https://raw.communitydragon.org/latest/game/${path.replace(/^\/+/, '').toLowerCase().replaceAll(' ', '%20')}`
+  if (/^https?:\/\//i.test(path)) return path.replace(/\.(tex|dds)(\?.*)?$/i, '.png$2')
+  const original = String(path).replace(/^\/+/, '').replaceAll(' ', '%20')
+  const isPluginAsset = /^lol-game-data\/assets\//i.test(original)
+  const clean = original.replace(/^lol-game-data\/assets\//i, '')
+  const base = isPluginAsset
+    ? 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/'
+    : 'https://raw.communitydragon.org/latest/game/'
+  return (base + clean.toLowerCase()).replace(/\.(tex|dds)(\?.*)?$/i, '.png$2')
 }
 function splitList(value: unknown): string[] {
   return typeof value === 'string' ? value.split(',').map(v => v.trim()).filter(Boolean) : []
@@ -72,50 +79,117 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
     (setNumber && normalizeSet(entry?.mutator).endsWith(setNumber))
   )
 
-  // Même si le catalogue du set n'est pas aligné, les compositions MetaTFT
-  // restent affichables. On utilise alors les champions des autres sets comme
-  // secours pour résoudre les noms et icônes dont l'apiName est unique.
+  // Les identifiants MetaTFT et CommunityDragon ne sont pas toujours strictement identiques.
+  // On crée des alias normalisés pour ne pas afficher les IDs bruts dans l'interface.
   const catalogSets = setData ? [setData] : setEntries
-  const championMap = new Map<string, Champion>()
-  const normalizeChampionKey = (value: unknown) => String(value ?? '')
-    .replace(/^DA_/i, '')
-    .replace(/^TFT\d+_/i, '')
-    .replace(/\d+$/, '')
-    .replace(/[^a-z0-9]/gi, '')
+  const normalizeGameKey = (value: unknown) => String(value ?? '')
     .toLowerCase()
+    .replace(/^da_/, '')
+    .replace(/^tftset\d+_?/, '')
+    .replace(/^tft\d+_?/, '')
+    .replace(/^tft_?/, '')
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/\d+$/, '')
+  const readableId = (value: unknown) => String(value ?? '')
+    .replace(/^DA_/i, '')
+    .replace(/^TFT(?:Set)?\d*_?/i, '')
+    .replace(/\d+$/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .trim()
+
+  const championMap = new Map<string, Champion>()
+  const addChampion = (key: unknown, value: Champion) => {
+    const raw = String(key ?? '')
+    if (!raw) return
+    championMap.set(raw, value)
+    const normalized = normalizeGameKey(raw)
+    if (normalized && !championMap.has(normalized)) championMap.set(normalized, value)
+  }
   for (const champion of catalogSets.flatMap((entry: any) => entry?.champions ?? [])) {
     if (!champion?.apiName) continue
     const resolved: Champion = {
       apiName: String(champion.apiName),
-      name: String(champion.name ?? champion.apiName),
+      name: String(champion.name ?? readableId(champion.apiName)),
       cost: asNumber(champion.cost),
       image: iconUrl(champion.squareIcon ?? champion.icon),
       traits: Array.isArray(champion.traits) ? champion.traits.map((trait: any) => String(trait)) : [],
       description: champion.role ?? champion.name,
     }
-    championMap.set(String(champion.apiName), resolved)
-    championMap.set(normalizeChampionKey(champion.apiName), resolved)
-    championMap.set(normalizeChampionKey(champion.name), resolved)
+    addChampion(champion.apiName, resolved)
+    addChampion(champion.name, resolved)
+    if (champion.characterName) addChampion(champion.characterName, resolved)
   }
   for (const [apiName, champ] of Object.entries(localCatalog.champions ?? {}) as [string, any][]) {
     const resolved: Champion = {
       apiName,
-      name: String(champ.name ?? apiName),
+      name: String(champ.name ?? readableId(apiName)),
       cost: asNumber(champ.cost),
       image: String(champ.image ?? ''),
       traits: Array.isArray(champ.traits) ? champ.traits.map(String) : [],
     }
-    championMap.set(apiName, resolved)
-    championMap.set(normalizeChampionKey(apiName), resolved)
-    championMap.set(normalizeChampionKey(champ.name), resolved)
+    addChampion(apiName, resolved)
+    addChampion(champ.name, resolved)
   }
-  const traitMap = new Map<string, string>(catalogSets.flatMap((entry: any) => entry?.traits ?? []).map((trait: any): [string, string] => [String(trait.apiName), String(trait.name)]))
-  itemCatalog = new Map<string, Item>((gameData.items ?? []).filter((item: any) => item?.apiName).map((item: any): [string, Item] => [
-    String(item.apiName),
-    { apiName: String(item.apiName), name: String(item.name ?? item.apiName), image: iconUrl(item.icon), description: String(item.desc ?? '') },
-  ]))
+
+  const traitCatalog = new Map<string, Trait>()
+  const addTrait = (key: unknown, value: Trait) => {
+    const raw = String(key ?? '')
+    if (!raw) return
+    traitCatalog.set(raw, value)
+    const normalized = normalizeGameKey(raw)
+    if (normalized && !traitCatalog.has(normalized)) traitCatalog.set(normalized, value)
+  }
+  for (const trait of catalogSets.flatMap((entry: any) => entry?.traits ?? [])) {
+    if (!trait?.apiName) continue
+    const resolved: Trait = {
+      apiName: String(trait.apiName),
+      name: String(trait.name ?? readableId(trait.apiName)),
+      image: iconUrl(trait.icon),
+    }
+    addTrait(trait.apiName, resolved)
+    addTrait(trait.name, resolved)
+  }
+  for (const [apiName, trait] of Object.entries(localCatalog.traits ?? {}) as [string, any][]) {
+    const resolved: Trait = {
+      apiName,
+      name: String(trait.name ?? readableId(apiName)),
+      image: String(trait.image ?? ''),
+    }
+    addTrait(apiName, resolved)
+    addTrait(trait.name, resolved)
+  }
+
+  itemCatalog = new Map<string, Item>()
+  const addItem = (key: unknown, value: Item) => {
+    const raw = String(key ?? '')
+    if (!raw) return
+    itemCatalog.set(raw, value)
+    const normalized = normalizeGameKey(raw)
+    if (normalized && !itemCatalog.has(normalized)) itemCatalog.set(normalized, value)
+  }
+  for (const item of gameData.items ?? []) {
+    if (!item?.apiName) continue
+    const resolved: Item = {
+      apiName: String(item.apiName),
+      name: String(item.name ?? readableId(item.apiName)),
+      image: iconUrl(item.icon),
+      description: String(item.desc ?? ''),
+    }
+    addItem(item.apiName, resolved)
+    addItem(item.name, resolved)
+    if (item.id != null) addItem(item.id, resolved)
+  }
   for (const [apiName, item] of Object.entries(localCatalog.items ?? {}) as [string, any][]) {
-    itemCatalog.set(apiName, { apiName, name: String(item.name ?? apiName), image: String(item.image ?? ''), description: String(item.description ?? '') })
+    const resolved: Item = {
+      apiName,
+      name: String(item.name ?? readableId(apiName)),
+      image: String(item.image ?? ''),
+      description: String(item.description ?? ''),
+    }
+    addItem(apiName, resolved)
+    addItem(item.name, resolved)
+    if (item.id != null) addItem(item.id, resolved)
   }
 
   const rows = Object.entries(clusterRows as Record<string, any>).flatMap(([id, cluster]) => {
@@ -127,20 +201,29 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
     const avgPlacement = avgFromPlacements ?? asNumber(game?.avg)
     if (!count || avgPlacement === undefined) return []
     const units = splitList(cluster?.units_string).map(apiName => {
-      const normalized = normalizeChampionKey(apiName)
-      const match = championMap.get(apiName) ?? championMap.get(normalized)
+      const match = championMap.get(apiName) ?? championMap.get(normalizeGameKey(apiName))
       if (match) return { ...match, apiName }
-      const readableName = apiName.replace(/^DA_/i, '').replace(/^TFT\d+_/i, '').replace(/\d+$/, '').replaceAll('_', ' ')
-      return { apiName, name: readableName || apiName, traits: [] }
+      const readableName = readableId(apiName)
+      return { apiName, name: readableName || 'Champion inconnu', traits: [] }
     })
     if (!units.length) return []
-    const traits = splitList(cluster?.traits_string).map(id => traitMap.get(id) ?? id)
+    const traitItems = splitList(cluster?.traits_string).map(id =>
+      traitCatalog.get(id) ?? traitCatalog.get(normalizeGameKey(id)) ?? { apiName: id, name: readableId(id) || id }
+    )
+    const rawCompName = String(cluster?.name_string ?? '').trim()
+    const compNameLooksLikeIds = !rawCompName ||
+      /(?:^|[\\s,|])(?:DA_|TFT(?:Set)?\\d*_)/i.test(rawCompName) ||
+      /_[A-Z0-9_]+/.test(rawCompName)
+    const compName = compNameLooksLikeIds
+      ? units.slice(0, 3).map(unit => unit.name).join(' · ')
+      : rawCompName
     return [{
       id,
       clusterId,
-      name: String(cluster?.name_string || units.slice(0, 3).map(unit => unit.name).join(' · ')),
+      name: compName || 'Composition',
       units,
-      traits,
+      traits: traitItems.map(trait => trait.name),
+      traitItems,
       avgPlacement,
       topFour: countFromPlacements ? places.slice(0, 4).reduce((sum, value) => sum + value, 0) / countFromPlacements : asNumber(game?.top4_rate ?? game?.top_four),
       winRate: countFromPlacements ? places[0] / countFromPlacements : asNumber(game?.win_rate ?? game?.winrate),
@@ -173,5 +256,13 @@ export async function fetchCompDetails(compId: string, clusterId: string): Promi
 }
 
 export function getItem(apiName: string): Item {
-  return itemCatalog.get(apiName) ?? { apiName, name: apiName.replace(/^DA_/, '').replace(/^TFT\d+_/, '').replaceAll('_', ' ') }
+  const normalized = apiName.toLowerCase()
+    .replace(/^da_/, '')
+    .replace(/^tft(?:set)?\d*_?/, '')
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/\d+$/, '')
+  return itemCatalog.get(apiName) ?? itemCatalog.get(normalized) ?? {
+    apiName,
+    name: apiName.replace(/^DA_/, '').replace(/^TFT(?:Set)?\d*_?/i, '').replace(/\d+$/, '').replace(/[_-]+/g, ' ') || 'Objet inconnu',
+  }
 }

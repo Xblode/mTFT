@@ -1,91 +1,115 @@
-export type Champion = { apiName: string; name: string; cost?: number; image?: string; traits: string[] }
-export type CompUnit = Champion & { items: string[] }
-export type Comp = { id: string; name: string; units: CompUnit[]; traits: string[]; avgPlacement: number; topFour: number; winRate: number; games: number; pickRate: number }
+export type Champion = { apiName: string; name: string; cost?: number; image?: string; traits: string[]; description?: string }
+export type Item = { apiName: string; name: string; image?: string; description?: string }
+export type CompUnit = Champion
+export type Comp = { id: string; clusterId: string; name: string; units: CompUnit[]; traits: string[]; avgPlacement: number; topFour?: number; winRate?: number; games: number; pickRate: number; itemNames: string[] }
+export type UnitStat = { unit: string; tiers: { tier: number; avg: number; count: number; pcnt: number }[]; num_items: { num_items: number; avg: number; count: number; pcnt: number }[]; avg: number; count: number; pcnt: number }
+export type UnitItemStat = { units: string; avg: number; item_pick: number }
+export type ItemBuildStat = { itemNames: string; units: UnitItemStat[] }
+export type CompDetails = { unit_stats: UnitStat[]; itemNames: ItemBuildStat[]; first_carousel?: any[]; positioning?: any; [key: string]: any }
 
 const API = 'https://api-hc.metatft.com/tft-comps-api'
 const CDRAGON = 'https://raw.communitydragon.org/latest/cdragon/tft/en_us.json'
-const headers = { Accept: 'application/json, text/plain, */*' }
 
 async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { headers })
+  const response = await fetch(url, { headers: { Accept: 'application/json, text/plain, */*' } })
   if (!response.ok) throw new Error(`Erreur ${response.status} sur ${new URL(url).hostname}`)
-  return response.json() as Promise<T>
+  const data = await response.json()
+  if (data && typeof data === 'object' && typeof data.error === 'string') throw new Error(data.error)
+  return data as T
 }
 function iconUrl(path?: string): string | undefined {
   if (!path) return undefined
   if (/^https?:\/\//i.test(path)) return path
   return `https://raw.communitydragon.org/latest/game/${path.replace(/^\/+/, '').toLowerCase().replaceAll(' ', '%20')}`
 }
-function splitCsv(value: unknown): string[] {
+function splitList(value: unknown): string[] {
   return typeof value === 'string' ? value.split(',').map(v => v.trim()).filter(Boolean) : []
 }
-function number(value: unknown, fallback = 0): number {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : fallback
+function asNumber(value: unknown): number | undefined {
+  const n = Number(value)
+  return Number.isFinite(n) ? n : undefined
 }
 
+let itemCatalog: Map<string, Item> = new Map()
+
 export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: string; setName: string }> {
-  const statsUrl = `${API}/comps_stats?queue=1100&patch=current&days=3&rank=CHALLENGER,DIAMOND,EMERALD,GRANDMASTER,MASTER,PLATINUM&permit_filter_adjustment=true`
-  const [stats, clusterPayload, gameData] = await Promise.all([
-    getJson<any>(statsUrl),
-    getJson<any>(`${API}/latest_cluster_info`),
+  const [meta, gameData] = await Promise.all([
+    getJson<any>(`${API}/comps_data?queue=1100`),
     getJson<any>(CDRAGON),
   ])
-
-  const info = clusterPayload?.cluster_info
-  const rows = info?.cluster_details?.clusters
-  if (!Array.isArray(rows) || !Array.isArray(stats?.results)) {
-    throw new Error('La structure des données MetaTFT a changé.')
+  const setKey = String(meta?.tft_set ?? meta?.results?.data?.tft_set ?? 'TFTSet19')
+  const metaData = meta?.results?.data
+  const clusterRows = metaData?.cluster_details
+  const games = meta?.results?.games
+  const clusterId = String(metaData?.cluster_id ?? meta?.cluster_id ?? '')
+  if (!clusterRows || typeof clusterRows !== 'object' || !games || !clusterId) {
+    throw new Error('La structure comps_data de MetaTFT a changé ou est incomplète.')
   }
 
-  const clusterMap = new Map<string, any>(rows.map((row: any) => [String(row.Cluster), row]))
-  const setNumber = String(info?.tft_set ?? '19').replace(/\D/g, '') || '19'
-  const setData = gameData?.sets?.[setNumber]
-  const champions: any[] = Array.isArray(setData?.champions) ? setData.champions : []
+  const setData = Array.isArray(gameData?.setData)
+    ? gameData.setData.find((entry: any) => entry?.mutator === setKey)
+    : undefined
+  if (!setData) throw new Error(`Catalogue CommunityDragon indisponible pour ${setKey}.`)
+
   const championMap = new Map<string, Champion>()
-  for (const champion of champions) {
+  for (const champion of setData.champions ?? []) {
     if (!champion?.apiName) continue
     championMap.set(String(champion.apiName), {
       apiName: String(champion.apiName),
       name: String(champion.name ?? champion.apiName),
-      cost: number(champion.cost, undefined as any),
+      cost: asNumber(champion.cost),
       image: iconUrl(champion.squareIcon ?? champion.icon),
-      traits: Array.isArray(champion.traits) ? champion.traits.map(String) : [],
+      traits: Array.isArray(champion.traits) ? champion.traits.map((trait: any) => String(trait)) : [],
+      description: champion.role ?? champion.name,
     })
   }
+  const traitMap = new Map<string, string>((setData.traits ?? []).map((trait: any) => [String(trait.apiName), String(trait.name)]))
+  itemCatalog = new Map<string, Item>((gameData.items ?? []).filter((item: any) => item?.apiName).map((item: any) => [
+    String(item.apiName),
+    { apiName: String(item.apiName), name: String(item.name ?? item.apiName), image: iconUrl(item.icon), description: String(item.desc ?? '') },
+  ]))
 
-  const raw = stats.results.flatMap((row: any) => {
-    const id = String(row.cluster ?? '')
-    const cluster = clusterMap.get(id)
-    if (!cluster) return []
-    const places = Array.isArray(row.places) ? row.places.slice(0, 8).map((v: unknown) => number(v)) : []
-    const games = places.reduce((sum: number, value: number) => sum + value, 0)
-    if (!games) return []
-    const units = splitCsv(cluster.units_string).map(apiName => {
-      const champion = championMap.get(apiName)
-      return { ...(champion ?? { apiName, name: apiName, traits: [] }), items: [] }
-    })
+  const rows = Object.entries(clusterRows as Record<string, any>).flatMap(([id, cluster]) => {
+    const game = Array.isArray(games[id]) ? games[id][0] : undefined
+    const count = asNumber(game?.count) ?? 0
+    const avgPlacement = asNumber(game?.avg)
+    if (!count || avgPlacement === undefined) return []
+    const units = splitList(cluster?.units_string).map(apiName =>
+      championMap.get(apiName) ?? { apiName, name: apiName, traits: [] },
+    )
     if (!units.length) return []
-    const average = places.reduce((sum: number, count: number, index: number) => sum + count * (index + 1), 0) / games
-    const topFour = places.slice(0, 4).reduce((sum: number, count: number) => sum + count, 0) / games
-    const winRate = (places[0] ?? 0) / games
-    const traits = [...new Set(units.flatMap(unit => unit.traits))]
+    const traits = splitList(cluster?.traits_string).map(id => traitMap.get(id) ?? id)
     return [{
       id,
-      name: String(cluster.name_string || units.slice(0, 3).map(unit => unit.name).join(' · ')),
+      clusterId,
+      name: String(cluster?.name_string || units.slice(0, 3).map(unit => unit.name).join(' · ')),
       units,
       traits,
-      avgPlacement: average,
-      topFour,
-      winRate,
-      games,
+      avgPlacement,
+      topFour: asNumber(game?.top4_rate ?? game?.top_four),
+      winRate: asNumber(game?.win_rate ?? game?.winrate),
+      games: count,
       pickRate: 0,
-    }]
+      itemNames: Array.isArray(cluster?.top_itemNames) ? cluster.top_itemNames.map(String) : [],
+    } satisfies Comp]
   })
+  const totalGames = rows.reduce((sum, comp) => sum + comp.games, 0)
+  const comps = rows.map(comp => ({ ...comp, pickRate: totalGames ? comp.games / totalGames : 0 }))
+    .sort((a, b) => a.avgPlacement - b.avgPlacement)
+  const setNumber = setKey.replace(/\D/g, '')
+  return { comps, patch: String(meta?.patch ?? '19.1'), setName: String(setData.name ?? `Set ${setNumber}`) }
+}
 
-  const totalGames = raw.reduce((sum: number, comp: Comp) => sum + comp.games, 0)
-  const comps = raw.map((comp: Comp) => ({ ...comp, pickRate: totalGames ? comp.games / totalGames : 0 }))
-    .sort((a: Comp, b: Comp) => a.avgPlacement - b.avgPlacement)
+export async function fetchCompDetails(compId: string, clusterId: string): Promise<CompDetails> {
+  const data = await getJson<any>(`${API}/comp_details?comp=${encodeURIComponent(compId)}&cluster_id=${encodeURIComponent(clusterId)}`)
+  if (!data?.results || typeof data.results !== 'object') throw new Error('Détails de composition indisponibles.')
+  return {
+    ...data.results,
+    unit_stats: Array.isArray(data.results.unit_stats) ? data.results.unit_stats : [],
+    itemNames: Array.isArray(data.results.itemNames) ? data.results.itemNames : [],
+  }
+}
 
-  return { comps, patch: String(stats?.patch ?? '19.1'), setName: String(setData?.name ?? `Set ${setNumber}`) }
+export function getItem(apiName: string): Item {
+  return itemCatalog.get(apiName) ?? { apiName, name: apiName.replace(/^DA_/, '').replace(/^TFT\d+_/, '').replaceAll('_', ' ') }
 }

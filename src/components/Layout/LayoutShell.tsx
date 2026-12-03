@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Ico } from '../../Ico'
 import { Button } from '../ui/atoms/Button'
 import { TooltipLayer } from '../ui/molecules/Tooltip'
@@ -9,7 +9,7 @@ export function LayoutShell({ children, onRefresh, loading }: {
   loading: boolean
 }) {
   return (
-    <div className="shell-root" style={{ '--sb': '240px' } as React.CSSProperties}>
+    <div className="shell-root" style={{ '--sb': '240px' } as CSSProperties}>
       <aside className="side">
         <div className="side-tools">
           <button className="tb" type="button" aria-label="Menu"><Ico name="menu" /></button>

@@ -173,8 +173,8 @@ function App() {
                   {detailErrors[comp.id] && <div className="tft-detail-error">{detailErrors[comp.id]}</div>}
                   {compDetails && <div className="tft-detail-grid">
                     {comp.units.map(unit => {
-                      const unitStats = compDetails.unit_stats.find(stat => stat.unit === unit.apiName)
-                      const bestItems = compDetails.itemNames.map(build => ({ build, unitItem: build.units.find(stat => stat.units === unit.apiName) }))
+                      const unitStats = (Array.isArray(compDetails.unit_stats) ? compDetails.unit_stats : []).find(stat => stat.unit === unit.apiName)
+                      const bestItems = (Array.isArray(compDetails.itemNames) ? compDetails.itemNames : []).map(build => ({ build, unitItem: (Array.isArray(build.units) ? build.units : []).find(stat => stat.units === unit.apiName) }))
                         .filter((entry): entry is { build: ItemBuildStat; unitItem: UnitItemStat } => entry.unitItem !== undefined)
                         .sort((a, b) => b.unitItem.item_pick - a.unitItem.item_pick).slice(0, 3)
                       return (
@@ -183,7 +183,7 @@ function App() {
                           <div className="tft-detail-body">
                             <div className="tft-detail-heading"><strong>{unit.name}</strong><small>{unit.cost != null ? `${unit.cost} PO` : '—'}</small></div>
                             <div className="tft-star-rates">{[3, 2, 1].map(star => {
-                              const stat = unitStats?.tiers.find(tier => tier.tier === star)
+                              const stat = (Array.isArray(unitStats?.tiers) ? unitStats.tiers : []).find(tier => tier.tier === star)
                               return <span key={star} {...tip(stat ? `${(stat.pcnt * 100).toFixed(1)} % · moyenne ${stat.avg.toFixed(2)}` : 'Pas de données')}>{'★'.repeat(star)} <i>{stat ? `${(stat.pcnt * 100).toFixed(0)} %` : '—'}</i></span>
                             })}</div>
                             {bestItems.length > 0 && <div className="tft-item-builds">{bestItems.map(({ build, unitItem }) => {

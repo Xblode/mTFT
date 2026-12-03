@@ -62,8 +62,57 @@ function App() {
     }
   }
 
+  const sidebar = (
+    <aside className="side">
+      <div className="side-tools">
+        <button className="tb" type="button" aria-label="Menu"><Ico name="menu" /></button>
+        <div className="hact">
+          <button className="tb" type="button" aria-label="Recherche"><Ico name="search" /></button>
+          <button className="tb" type="button" aria-label="Navigation"><Ico name="layers" /></button>
+        </div>
+      </div>
+      <div className="side-body"><div className="side-body-scroll">
+        <div className="sec">
+          <div className="sec-h"><div className="sec-t"><span className="side-row-label">Teamfight Tactics</span></div></div>
+          <div className="sec-b">
+            <button className="side-row current" type="button"><Ico name="layers" /><span className="side-row-label">Compositions</span></button>
+            <button className="side-row" type="button" disabled><Ico name="box" /><span className="side-row-label">Champions</span><span className="side-row-meta">Bientôt</span></button>
+            <button className="side-row" type="button" disabled><Ico name="disc" /><span className="side-row-label">Objets</span><span className="side-row-meta">Bientôt</span></button>
+          </div>
+        </div>
+        <div className="sec">
+          <div className="sec-h"><div className="sec-t"><span className="side-row-label">Sources</span></div></div>
+          <div className="sec-b">
+            <a className="side-row" href="https://www.metatft.com/comps" target="_blank" rel="noreferrer"><Ico name="globe" /><span className="side-row-label">MetaTFT</span><Ico name="open" /></a>
+            <a className="side-row" href="https://raw.communitydragon.org/latest/cdragon/tft/en_us.json" target="_blank" rel="noreferrer"><Ico name="db" /><span className="side-row-label">CommunityDragon</span><Ico name="open" /></a>
+          </div>
+        </div>
+      </div></div>
+      <div className="side-profile">
+        <div className="profile-avatar"><Ico name="disc" /></div>
+        <div className="profile-text"><span className="profile-name">mTFT</span><span className="profile-sub">Set actif · données live</span></div>
+        <span className="status-dot ok" />
+      </div>
+    </aside>
+  )
+
   return (
-    <LayoutShell onRefresh={() => { setDetails({}); setRefreshKey(v => v + 1) }} loading={state === 'loading'}>
+    <LayoutShell
+      rightOpen={false}
+      running={false}
+      sidebar={sidebar}
+      dock={null}
+      webActive={false}
+      aiActive={false}
+      consoleActive={false}
+      onOpenWeb={() => window.open('https://www.metatft.com/comps', '_blank', 'noopener,noreferrer')}
+      onOpenAi={() => window.open('https://raw.communitydragon.org/latest/cdragon/tft/en_us.json', '_blank', 'noopener,noreferrer')}
+      onOpenConsole={() => window.open('https://api-hc.metatft.com/tft-comps-api/comps_data?queue=1100', '_blank', 'noopener,noreferrer')}
+      tabs={[{ id: 'comps', label: 'Compositions', icon: 'layers' }]}
+      currentTab="comps"
+      modCount={visible.length}
+      onSelectTab={() => {}}
+    >
       <section className="tft-hero">
         <div className="tft-hero-main">
           <div className="tft-eyebrow">TEAMFIGHT TACTICS <Badge variant="ghost">Set actif</Badge></div>
@@ -85,6 +134,7 @@ function App() {
           <option value="winrate">Top 1</option>
           <option value="games">Parties</option>
         </select>
+        <Button variant="ghost" title="Actualiser les données" onClick={() => { setDetails({}); setRefreshKey(v => v + 1) }} disabled={state === 'loading'}><Ico name="refresh" /></Button>
         <div className="tft-status"><span className={state === 'ready' ? 'status-dot ok' : 'status-dot'} />{state === 'ready' ? 'Données synchronisées' : state === 'loading' ? 'Synchronisation…' : 'Source indisponible'}</div>
       </section>
 

@@ -184,11 +184,11 @@ function App() {
                             <div className="tft-detail-heading"><strong>{unit.name}</strong><small>{unit.cost != null ? `${unit.cost} PO` : '—'}</small></div>
                             <div className="tft-star-rates">{[3, 2, 1].map(star => {
                               const stat = (Array.isArray(unitStats?.tiers) ? unitStats.tiers : []).find(tier => tier.tier === star)
-                              return <span key={star} {...tip(stat ? `${(stat.pcnt * 100).toFixed(1)} % · moyenne ${stat.avg.toFixed(2)}` : 'Pas de données')}>{'★'.repeat(star)} <i>{stat ? `${(stat.pcnt * 100).toFixed(0)} %` : '—'}</i></span>
+                              return <span key={star} {...tip(stat ? `${(stat.pcnt * 100).toFixed(1)} % · moyenne ${stat.avg.toFixed(2)}` : 'Pas de données')}>{'★'.repeat(star)} <i>{stat ? `${(Number(stat.pcnt ?? 0) * 100).toFixed(0)} %` : '—'}</i></span>
                             })}</div>
                             {bestItems.length > 0 && <div className="tft-item-builds">{bestItems.map(({ build, unitItem }) => {
                               const ids = String(build.itemNames).split('&').filter(Boolean)
-                              return <div className="tft-item-build" key={build.itemNames} {...tip(`${ids.map(id => getItem(id).name).join(' + ')} · ${(unitItem.item_pick * 100).toFixed(1)} %`)}>
+                              return <div className="tft-item-build" key={build.itemNames} {...tip(`${ids.map(id => getItem(id).name).join(' + ')} · ${(Number(unitItem.item_pick ?? 0) * 100).toFixed(1)} %`)}>
                                 {ids.map(id => {
                                   const item = getItem(id)
                                   return item.image ? <img key={id} src={item.image} alt={item.name} title={item.description || item.name} /> : <span key={id}>{item.name}</span>

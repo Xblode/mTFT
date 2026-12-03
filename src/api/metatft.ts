@@ -45,6 +45,12 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
   } catch (error) {
     console.warn('[mTFT] Catalogue CommunityDragon ignoré pour ce test :', error)
   }
+  let localCatalog: any = {}
+  try {
+    localCatalog = await getJson<any>('/assets/catalog.json')
+  } catch {
+    // Le catalogue local est créé par npm run assets:sync.
+  }
   const setKey = String(meta?.tft_set ?? meta?.results?.data?.tft_set ?? 'TFTSet19')
   const metaData = meta?.results?.data
   const clusterRows = metaData?.cluster_details
@@ -91,11 +97,26 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
     championMap.set(normalizeChampionKey(champion.apiName), resolved)
     championMap.set(normalizeChampionKey(champion.name), resolved)
   }
+  for (const [apiName, champ] of Object.entries(localCatalog.champions ?? {}) as [string, any][]) {
+    const resolved: Champion = {
+      apiName,
+      name: String(champ.name ?? apiName),
+      cost: asNumber(champ.cost),
+      image: String(champ.image ?? ''),
+      traits: Array.isArray(champ.traits) ? champ.traits.map(String) : [],
+    }
+    championMap.set(apiName, resolved)
+    championMap.set(normalizeChampionKey(apiName), resolved)
+    championMap.set(normalizeChampionKey(champ.name), resolved)
+  }
   const traitMap = new Map<string, string>(catalogSets.flatMap((entry: any) => entry?.traits ?? []).map((trait: any): [string, string] => [String(trait.apiName), String(trait.name)]))
   itemCatalog = new Map<string, Item>((gameData.items ?? []).filter((item: any) => item?.apiName).map((item: any): [string, Item] => [
     String(item.apiName),
     { apiName: String(item.apiName), name: String(item.name ?? item.apiName), image: iconUrl(item.icon), description: String(item.desc ?? '') },
   ]))
+  for (const [apiName, item] of Object.entries(localCatalog.items ?? {}) as [string, any][]) {
+    itemCatalog.set(apiName, { apiName, name: String(item.name ?? apiName), image: String(item.image ?? ''), description: String(item.description ?? '') })
+  }
 
   const rows = Object.entries(clusterRows as Record<string, any>).flatMap(([id, cluster]) => {
     const game = Array.isArray(games[id]) ? games[id][0] : undefined

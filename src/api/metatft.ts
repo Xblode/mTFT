@@ -48,13 +48,23 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
     throw new Error('La structure comps_data de MetaTFT a changé ou est incomplète.')
   }
 
-  const setData = Array.isArray(gameData?.setData)
-    ? gameData.setData.find((entry: any) => entry?.mutator === setKey)
-    : undefined
-  if (!setData) throw new Error(`Catalogue CommunityDragon indisponible pour ${setKey}.`)
+  // CommunityDragon peut exposer le set sous son mutator ou son numéro.
+  // MetaTFT et CommunityDragon ne garantissent pas toujours le même format.
+  const setEntries: any[] = Array.isArray(gameData?.setData) ? gameData.setData : []
+  const setNumber = setKey.match(/\\d+/)?.[0]
+  const normalizeSet = (value: unknown) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const setData = setEntries.find((entry: any) =>
+    normalizeSet(entry?.mutator) === normalizeSet(setKey) ||
+    (setNumber && String(entry?.number ?? '') === setNumber) ||
+    (setNumber && normalizeSet(entry?.mutator).endsWith(setNumber))
+  )
 
+  // Même si le catalogue du set n'est pas aligné, les compositions MetaTFT
+  // restent affichables. On utilise alors les champions des autres sets comme
+  // secours pour résoudre les noms et icônes dont l'apiName est unique.
+  const catalogSets = setData ? [setData] : setEntries
   const championMap = new Map<string, Champion>()
-  for (const champion of setData.champions ?? []) {
+  for (const champion of catalogSets.flatMap((entry: any) => entry?.champions ?? [])) {
     if (!champion?.apiName) continue
     championMap.set(String(champion.apiName), {
       apiName: String(champion.apiName),
@@ -65,7 +75,7 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
       description: champion.role ?? champion.name,
     })
   }
-  const traitMap = new Map<string, string>((setData.traits ?? []).map((trait: any): [string, string] => [String(trait.apiName), String(trait.name)]))
+  const traitMap = new Map<string, string>(catalogSets.flatMap((entry: any) => entry?.traits ?? []).map((trait: any): [string, string] => [String(trait.apiName), String(trait.name)]))
   itemCatalog = new Map<string, Item>((gameData.items ?? []).filter((item: any) => item?.apiName).map((item: any): [string, Item] => [
     String(item.apiName),
     { apiName: String(item.apiName), name: String(item.name ?? item.apiName), image: iconUrl(item.icon), description: String(item.desc ?? '') },

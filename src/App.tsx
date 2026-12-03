@@ -110,6 +110,241 @@ function ChampionStrip({ comp }: ChampionStripProps) {
   )
 }
 
+
+type CompDetailsTabsProps = {
+  comp: Comp
+  details: CompDetails | undefined
+  loading: boolean
+  error: string | undefined
+}
+
+const COMP_DETAIL_TABS = [
+  { id: 'options', label: 'Options & Démarrage Rapide' },
+  { id: 'units', label: 'Unités & Objets' },
+  { id: 'traits', label: 'Types & Statistiques' },
+  { id: 'augments', label: 'Pro Augments and Tips' },
+  { id: 'counters', label: 'Contres & VODs' },
+] as const
+
+type CompDetailTab = typeof COMP_DETAIL_TABS[number]['id']
+
+function getUnitBestBuilds(details: CompDetails | undefined, apiName: string) {
+  return (Array.isArray(details?.itemNames) ? details.itemNames : [])
+    .map(build => ({
+      build,
+      unitItem: (Array.isArray(build.units) ? build.units : []).find(stat => stat.units === apiName),
+    }))
+    .filter((entry): entry is { build: ItemBuildStat; unitItem: UnitItemStat } => entry.unitItem !== undefined)
+    .sort((a, b) => Number(b.unitItem.item_pick ?? 0) - Number(a.unitItem.item_pick ?? 0))
+    .slice(0, 3)
+}
+
+function CompDetailsTabs({ comp, details, loading, error }: CompDetailsTabsProps) {
+  const [activeTab, setActiveTab] = useState<CompDetailTab>('options')
+  const carouselItems = (Array.isArray(details?.first_carousel) ? details.first_carousel : [])
+    .map((entry: any) => {
+      const id = typeof entry === 'string'
+        ? entry
+        : entry?.apiName ?? entry?.itemName ?? entry?.item ?? entry?.itemNames ?? entry?.id ?? entry?.name
+      if (typeof id !== 'string' || !id) return null
+      return {
+        item: getItem(id),
+        count: typeof entry === 'object' && entry !== null ? entry.count ?? entry.frequency : undefined,
+      }
+    })
+    .filter((entry): entry is { item: ReturnType<typeof getItem>; count: unknown } => entry !== null)
+
+  const traits = comp.traitItems?.length
+    ? comp.traitItems
+    : comp.traits.map(name => ({ apiName: name, name, image: undefined as string | undefined }))
+
+  return (
+    <div className="tft-details">
+      <nav className="tft-detail-tabs" role="tablist" aria-label="Détails de la composition">
+        {COMP_DETAIL_TABS.map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={comp.id + '-tab-' + tab.id}
+            aria-controls={comp.id + '-panel-' + tab.id}
+            aria-selected={activeTab === tab.id}
+            className={activeTab === tab.id ? 'tft-detail-tab is-active' : 'tft-detail-tab'}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="tft-detail-panel" role="tabpanel" id={comp.id + '-panel-' + activeTab} aria-labelledby={comp.id + '-tab-' + activeTab}>
+        {loading && <div className="tft-detail-loading">Chargement des données MetaTFT…</div>}
+        {error && <div className="tft-detail-error">{error}</div>}
+
+        {details && activeTab === 'options' && (
+          <div className="tft-options-layout">
+            <section className="tft-detail-section tft-options-board">
+              <div className="tft-section-heading">
+                <h3>Composition finale</h3>
+                <span>{comp.units.length} unités</span>
+              </div>
+              <div className="tft-quick-board">
+                {comp.units.map(unit => {
+                  const bestItems = getUnitBestBuilds(details, unit.apiName)
+                    .flatMap(({ build }) => String(build.itemNames).split('&').filter(Boolean))
+                    .reduce<string[]>((all, id) => all.includes(id) ? all : [...all, id], [])
+                    .slice(0, 3)
+                  return (
+                    <div className="tft-quick-unit" key={unit.apiName}>
+                      <div className="tft-quick-unit-portrait">
+                        <span>{unit.name.slice(0, 1)}</span>
+                        {unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                      </div>
+                      <div className="tft-quick-unit-items">
+                        {[0, 1, 2].map(index => {
+                          const item = bestItems[index] ? getItem(bestItems[index]) : undefined
+                          return (
+                            <span className="tft-quick-unit-item" key={index} title={item?.name ?? 'Pas d’objet recommandé'}>
+                              <span>·</span>
+                              {item?.image && <img src={item.image} alt={item.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                            </span>
+                          )
+                        })}
+                      </div>
+                      <strong>{unit.name}</strong>
+                      <small>{unit.cost != null ? unit.cost + ' PO' : '—'}</small>
+                    </div>
+                  )
+                })}
+              </div>
+              <p className="tft-section-note">Aperçu de la composition de référence. Adapte le positionnement aux adversaires de ton lobby.</p>
+            </section>
+
+            <div className="tft-quick-side">
+              <section className="tft-detail-section">
+                <div className="tft-section-heading"><h3>Démarrage rapide</h3><span>Statistiques de la composition</span></div>
+                <div className="tft-quick-stats">
+                  <div><span>Placement moyen</span><strong>{comp.avgPlacement.toFixed(2)}</strong></div>
+                  <div><span>Top 4</span><strong>{comp.topFour != null ? (comp.topFour * 100).toFixed(1) + ' %' : '—'}</strong></div>
+                  <div><span>Top 1</span><strong>{comp.winRate != null ? (comp.winRate * 100).toFixed(1) + ' %' : '—'}</strong></div>
+                  <div><span>Parties</span><strong>{comp.games.toLocaleString('fr-FR')}</strong></div>
+                </div>
+              </section>
+
+              <section className="tft-detail-section">
+                <div className="tft-section-heading"><h3>Priorité carrousel</h3></div>
+                {carouselItems.length > 0 ? (
+                  <div className="tft-carousel-priority">
+                    {carouselItems.map((entry, index) => (
+                      <div className="tft-carousel-item" key={entry.item.apiName + index} title={entry.item.name}>
+                        {entry.item.image && <img src={entry.item.image} alt={entry.item.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                        <span>{entry.item.name}</span>
+                        {entry.count != null && <small>{String(entry.count)}</small>}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="tft-section-note">La priorité du carrousel n’est pas incluse dans les données reçues pour cette composition.</p>
+                )}
+              </section>
+
+              <section className="tft-detail-section">
+                <div className="tft-section-heading"><h3>Montée en niveau</h3></div>
+                <p className="tft-section-note">Les timings de montée en niveau et de relance ne sont pas encore exposés par le flux de données utilisé.</p>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {details && activeTab === 'units' && (
+          <div className="tft-detail-grid">
+            {comp.units.map(unit => {
+              const unitStats = (Array.isArray(details.unit_stats) ? details.unit_stats : []).find(stat => stat.unit === unit.apiName)
+              const bestBuilds = getUnitBestBuilds(details, unit.apiName)
+              return (
+                <div className="tft-detail-unit" key={unit.apiName}>
+                  <div className="tft-detail-avatar">
+                    <span>{unit.name.slice(0, 1)}</span>
+                    {unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                  </div>
+                  <div className="tft-detail-body">
+                    <div className="tft-detail-heading"><strong>{unit.name}</strong><small>{unit.cost != null ? unit.cost + ' PO' : '—'}</small></div>
+                    <div className="tft-star-rates">
+                      {[3, 2, 1].map(star => {
+                        const stat = (Array.isArray(unitStats?.tiers) ? unitStats.tiers : []).find(tier => tier.tier === star)
+                        const tooltip = stat
+                          ? (Number(stat.pcnt ?? 0) * 100).toFixed(1) + ' % · moyenne ' + Number(stat.avg ?? 0).toFixed(2)
+                          : 'Pas de données'
+                        return <span key={star} {...tip(tooltip)}>{'★'.repeat(star)} <i>{stat ? (Number(stat.pcnt ?? 0) * 100).toFixed(0) + ' %' : '—'}</i></span>
+                      })}
+                    </div>
+                    {bestBuilds.length > 0 && <div className="tft-item-builds">{bestBuilds.map(({ build, unitItem }) => {
+                      const ids = String(build.itemNames).split('&').filter(Boolean)
+                      const label = ids.map(id => getItem(id).name).join(' + ') + ' · ' + (Number(unitItem.item_pick ?? 0) * 100).toFixed(1) + ' %'
+                      return <div className="tft-item-build" key={build.itemNames} {...tip(label)}>
+                        {ids.map(id => {
+                          const item = getItem(id)
+                          return item.image
+                            ? <img key={id} src={item.image} alt={item.name} title={item.description || item.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />
+                            : <span key={id}>{item.name}</span>
+                        })}
+                      </div>
+                    })}</div>}
+                    {bestBuilds.length === 0 && <span className="tft-section-note">Aucun build d’objet disponible.</span>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {details && activeTab === 'traits' && (
+          <div className="tft-traits-stats">
+            <section className="tft-detail-section">
+              <div className="tft-section-heading"><h3>Types de la composition</h3><span>{traits.length} types</span></div>
+              <div className="tft-trait-list">
+                {traits.map(trait => {
+                  const count = comp.units.filter(unit => unit.traits.includes(trait.apiName) || unit.traits.includes(trait.name)).length
+                  return (
+                    <div className="tft-trait-stat" key={trait.apiName}>
+                      {trait.image && <img src={trait.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                      <strong>{trait.name}</strong>
+                      <span>{count} unités</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+            <section className="tft-detail-section">
+              <div className="tft-section-heading"><h3>Statistiques globales</h3></div>
+              <div className="tft-quick-stats">
+                <div><span>Placement moyen</span><strong>{comp.avgPlacement.toFixed(2)}</strong></div>
+                <div><span>Top 4</span><strong>{comp.topFour != null ? (comp.topFour * 100).toFixed(1) + ' %' : '—'}</strong></div>
+                <div><span>Top 1</span><strong>{comp.winRate != null ? (comp.winRate * 100).toFixed(1) + ' %' : '—'}</strong></div>
+                <div><span>Parties</span><strong>{comp.games.toLocaleString('fr-FR')}</strong></div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {details && activeTab === 'augments' && (
+          <div className="tft-empty-tab">
+            <h3>Pro Augments and Tips</h3>
+            <p>Les statistiques d’augments et les conseils de joueurs professionnels ne sont pas disponibles dans la réponse API actuellement connectée.</p>
+          </div>
+        )}
+
+        {details && activeTab === 'counters' && (
+          <div className="tft-empty-tab">
+            <h3>Contres & VODs</h3>
+            <p>Les données de matchup et les VODs ne sont pas exposées par la source de statistiques utilisée pour cette version.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function App() {
   const [comps, setComps] = useState<Comp[]>([])
   const [state, setState] = useState<ApiState>('loading')
@@ -267,41 +502,12 @@ function App() {
               </button>
 
               {expanded === comp.id && (
-                <div className="tft-details">
-                  <h3>Champions, étoiles et objets recommandés</h3>
-                  {detailLoading === comp.id && <div className="tft-detail-loading">Chargement des statistiques et builds…</div>}
-                  {detailErrors[comp.id] && <div className="tft-detail-error">{detailErrors[comp.id]}</div>}
-                  {compDetails && <div className="tft-detail-grid">
-                    {comp.units.map(unit => {
-                      const unitStats = (Array.isArray(compDetails.unit_stats) ? compDetails.unit_stats : []).find(stat => stat.unit === unit.apiName)
-                      const bestItems = (Array.isArray(compDetails.itemNames) ? compDetails.itemNames : []).map(build => ({ build, unitItem: (Array.isArray(build.units) ? build.units : []).find(stat => stat.units === unit.apiName) }))
-                        .filter((entry): entry is { build: ItemBuildStat; unitItem: UnitItemStat } => entry.unitItem !== undefined)
-                        .sort((a, b) => b.unitItem.item_pick - a.unitItem.item_pick).slice(0, 3)
-                      return (
-                        <div className="tft-detail-unit" key={unit.apiName}>
-                          <div className="tft-detail-avatar" {...tip([unit.name, unit.description ?? '', unit.traits.join(', ')].filter(Boolean).join(' · '))}><span>{unit.name.slice(0, 1)}</span>{unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}</div>
-                          <div className="tft-detail-body">
-                            <div className="tft-detail-heading"><strong>{unit.name}</strong><small>{unit.cost != null ? `${unit.cost} PO` : '—'}</small></div>
-                            <div className="tft-star-rates">{[3, 2, 1].map(star => {
-                              const stat = (Array.isArray(unitStats?.tiers) ? unitStats.tiers : []).find(tier => tier.tier === star)
-                              return <span key={star} {...tip(stat ? `${(Number(stat.pcnt ?? 0) * 100).toFixed(1)} % · moyenne ${Number(stat.avg ?? 0).toFixed(2)}` : 'Pas de données')}>{'★'.repeat(star)} <i>{stat ? `${(Number(stat.pcnt ?? 0) * 100).toFixed(0)} %` : '—'}</i></span>
-                            })}</div>
-                            {bestItems.length > 0 && <div className="tft-item-builds">{bestItems.map(({ build, unitItem }) => {
-                              const ids = String(build.itemNames).split('&').filter(Boolean)
-                              return <div className="tft-item-build" key={build.itemNames} {...tip(`${ids.map(id => getItem(id).name).join(' + ')} · ${(Number(unitItem.item_pick ?? 0) * 100).toFixed(1)} %`)}>
-                                {ids.map(id => {
-                                  const item = getItem(id)
-                                  return item.image ? <img key={id} src={item.image} alt={item.name} title={item.description || item.name} loading="lazy" onError={event => { event.currentTarget.replaceWith(document.createTextNode(item.name)) }} /> : <span key={id}>{item.name}</span>
-                                })}
-                              </div>
-                            })}</div>}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>}
-                  {!detailLoading && !compDetails && !detailErrors[comp.id] && <div className="tft-detail-error">Aucun détail disponible.</div>}
-                </div>
+                <CompDetailsTabs
+                  comp={comp}
+                  details={compDetails}
+                  loading={detailLoading === comp.id}
+                  error={detailErrors[comp.id]}
+                />
               )}
             </article>
           )

@@ -164,7 +164,7 @@ export async function fetchCompDetails(compId: string, clusterId: string): Promi
   if (!data?.results || typeof data.results !== 'object') throw new Error('Détails de composition indisponibles.')
   return {
     ...data.results,
-    unit_stats: Array.isArray(data.results.unit_stats) ? data.results.unit_stats.filter((row: any) => row && typeof row === 'object') : [],
+    unit_stats: Array.isArray(data.results.unit_stats) ? data.results.unit_stats.filter((row: any) => row && typeof row === 'object').map((row: any) => ({ ...row, tiers: Array.isArray(row.tiers) ? row.tiers : [] })) : [],
     itemNames: Array.isArray(data.results.itemNames) ? data.results.itemNames.filter((row: any) => row && typeof row === 'object').map((row: any) => ({
       ...row,
       units: Array.isArray(row.units) ? row.units.filter((unit: any) => unit && typeof unit === 'object') : [],

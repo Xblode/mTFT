@@ -42,7 +42,7 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
   const metaData = meta?.results?.data
   const clusterRows = metaData?.cluster_details
   const games = meta?.results?.games
-  const placementRows = new Map<string, number[]>((stats?.results ?? []).map((row: any) => [String(row.cluster), Array.isArray(row.places) ? row.places.map((v: unknown) => Number(v) || 0) : []]))
+  const placementRows = new Map<string, number[]>((stats?.results ?? []).map((row: any): [string, number[]] => [String(row.cluster), Array.isArray(row.places) ? row.places.map((v: unknown) => Number(v) || 0) : []]))
   const clusterId = String(metaData?.cluster_id ?? meta?.cluster_id ?? '')
   if (!clusterRows || typeof clusterRows !== 'object' || !games || !clusterId) {
     throw new Error('La structure comps_data de MetaTFT a changé ou est incomplète.')
@@ -65,8 +65,8 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
       description: champion.role ?? champion.name,
     })
   }
-  const traitMap = new Map<string, string>((setData.traits ?? []).map((trait: any) => [String(trait.apiName), String(trait.name)]))
-  itemCatalog = new Map<string, Item>((gameData.items ?? []).filter((item: any) => item?.apiName).map((item: any) => [
+  const traitMap = new Map<string, string>((setData.traits ?? []).map((trait: any): [string, string] => [String(trait.apiName), String(trait.name)]))
+  itemCatalog = new Map<string, Item>((gameData.items ?? []).filter((item: any) => item?.apiName).map((item: any): [string, Item] => [
     String(item.apiName),
     { apiName: String(item.apiName), name: String(item.name ?? item.apiName), image: iconUrl(item.icon), description: String(item.desc ?? '') },
   ]))

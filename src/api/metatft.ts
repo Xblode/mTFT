@@ -71,16 +71,25 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
   // secours pour résoudre les noms et icônes dont l'apiName est unique.
   const catalogSets = setData ? [setData] : setEntries
   const championMap = new Map<string, Champion>()
+  const normalizeChampionKey = (value: unknown) => String(value ?? '')
+    .replace(/^DA_/i, '')
+    .replace(/^TFT\d+_/i, '')
+    .replace(/\d+$/, '')
+    .replace(/[^a-z0-9]/gi, '')
+    .toLowerCase()
   for (const champion of catalogSets.flatMap((entry: any) => entry?.champions ?? [])) {
     if (!champion?.apiName) continue
-    championMap.set(String(champion.apiName), {
+    const resolved: Champion = {
       apiName: String(champion.apiName),
       name: String(champion.name ?? champion.apiName),
       cost: asNumber(champion.cost),
       image: iconUrl(champion.squareIcon ?? champion.icon),
       traits: Array.isArray(champion.traits) ? champion.traits.map((trait: any) => String(trait)) : [],
       description: champion.role ?? champion.name,
-    })
+    }
+    championMap.set(String(champion.apiName), resolved)
+    championMap.set(normalizeChampionKey(champion.apiName), resolved)
+    championMap.set(normalizeChampionKey(champion.name), resolved)
   }
   const traitMap = new Map<string, string>(catalogSets.flatMap((entry: any) => entry?.traits ?? []).map((trait: any): [string, string] => [String(trait.apiName), String(trait.name)]))
   itemCatalog = new Map<string, Item>((gameData.items ?? []).filter((item: any) => item?.apiName).map((item: any): [string, Item] => [
@@ -96,9 +105,13 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
     const avgFromPlacements = countFromPlacements ? places.reduce((sum, value, index) => sum + value * (index + 1), 0) / countFromPlacements : undefined
     const avgPlacement = avgFromPlacements ?? asNumber(game?.avg)
     if (!count || avgPlacement === undefined) return []
-    const units = splitList(cluster?.units_string).map(apiName =>
-      championMap.get(apiName) ?? { apiName, name: apiName, traits: [] },
-    )
+    const units = splitList(cluster?.units_string).map(apiName => {
+      const normalized = normalizeChampionKey(apiName)
+      const match = championMap.get(apiName) ?? championMap.get(normalized)
+      if (match) return { ...match, apiName }
+      const readableName = apiName.replace(/^DA_/i, '').replace(/^TFT\d+_/i, '').replace(/\d+$/, '').replaceAll('_', ' ')
+      return { apiName, name: readableName || apiName, traits: [] }
+    })
     if (!units.length) return []
     const traits = splitList(cluster?.traits_string).map(id => traitMap.get(id) ?? id)
     return [{
@@ -130,8 +143,11 @@ export async function fetchCompDetails(compId: string, clusterId: string): Promi
   if (!data?.results || typeof data.results !== 'object') throw new Error('Détails de composition indisponibles.')
   return {
     ...data.results,
-    unit_stats: Array.isArray(data.results.unit_stats) ? data.results.unit_stats : [],
-    itemNames: Array.isArray(data.results.itemNames) ? data.results.itemNames : [],
+    unit_stats: Array.isArray(data.results.unit_stats) ? data.results.unit_stats.filter((row: any) => row && typeof row === 'object') : [],
+    itemNames: Array.isArray(data.results.itemNames) ? data.results.itemNames.filter((row: any) => row && typeof row === 'object').map((row: any) => ({
+      ...row,
+      units: Array.isArray(row.units) ? row.units.filter((unit: any) => unit && typeof unit === 'object') : [],
+    })) : [],
   }
 }
 

@@ -33,11 +33,18 @@ function asNumber(value: unknown): number | undefined {
 let itemCatalog: Map<string, Item> = new Map()
 
 export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: string; setName: string }> {
-  const [meta, stats, gameData] = await Promise.all([
+  // Les données MetaTFT sont prioritaires : CommunityDragon ne doit jamais
+  // empêcher l'affichage des compositions.
+  const [meta, stats] = await Promise.all([
     getJson<any>(`${API}/comps_data?queue=1100`),
     getJson<any>(`${API}/comps_stats?queue=1100&patch=current&days=3&rank=CHALLENGER,DIAMOND,EMERALD,GRANDMASTER,MASTER,PLATINUM&permit_filter_adjustment=true`),
-    getJson<any>(CDRAGON),
   ])
+  let gameData: any = {}
+  try {
+    gameData = await getJson<any>(CDRAGON)
+  } catch (error) {
+    console.warn('[mTFT] Catalogue CommunityDragon ignoré pour ce test :', error)
+  }
   const setKey = String(meta?.tft_set ?? meta?.results?.data?.tft_set ?? 'TFTSet19')
   const metaData = meta?.results?.data
   const clusterRows = metaData?.cluster_details
@@ -111,8 +118,11 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
   const totalGames = rows.reduce((sum, comp) => sum + comp.games, 0)
   const comps = rows.map(comp => ({ ...comp, pickRate: totalGames ? comp.games / totalGames : 0 }))
     .sort((a, b) => a.avgPlacement - b.avgPlacement)
-  const setNumber = setKey.replace(/\D/g, '')
-  return { comps, patch: String(meta?.patch ?? '19.1'), setName: String(setData.name ?? `Set ${setNumber}`) }
+  return {
+    comps,
+    patch: String(meta?.patch ?? '19.1'),
+    setName: String(setData?.name ?? (setNumber ? `Set ${setNumber}` : setKey)),
+  }
 }
 
 export async function fetchCompDetails(compId: string, clusterId: string): Promise<CompDetails> {

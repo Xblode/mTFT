@@ -38,6 +38,7 @@ function asNumber(value: unknown): number | undefined {
 }
 
 let itemCatalog: Map<string, Item> = new Map()
+const compDetailsRequests = new Map<string, Promise<CompDetails>>()
 
 export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: string; setName: string }> {
   // Les données MetaTFT sont prioritaires : CommunityDragon ne doit jamais
@@ -242,17 +243,28 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
   }
 }
 
-export async function fetchCompDetails(compId: string, clusterId: string): Promise<CompDetails> {
-  const data = await getJson<any>(`${API}/comp_details?comp=${encodeURIComponent(compId)}&cluster_id=${encodeURIComponent(clusterId)}`)
-  if (!data?.results || typeof data.results !== 'object') throw new Error('Détails de composition indisponibles.')
-  return {
-    ...data.results,
-    unit_stats: Array.isArray(data.results.unit_stats) ? data.results.unit_stats.filter((row: any) => row && typeof row === 'object').map((row: any) => ({ ...row, tiers: Array.isArray(row.tiers) ? row.tiers : [] })) : [],
-    itemNames: Array.isArray(data.results.itemNames) ? data.results.itemNames.filter((row: any) => row && typeof row === 'object').map((row: any) => ({
-      ...row,
-      units: Array.isArray(row.units) ? row.units.filter((unit: any) => unit && typeof unit === 'object') : [],
-    })) : [],
-  }
+export function fetchCompDetails(compId: string, clusterId: string): Promise<CompDetails> {
+  const key = clusterId + ':' + compId
+  const cached = compDetailsRequests.get(key)
+  if (cached) return cached
+
+  const request = getJson<any>(`${API}/comp_details?comp=${encodeURIComponent(compId)}&cluster_id=${encodeURIComponent(clusterId)}`)
+    .then(data => {
+      if (!data?.results || typeof data.results !== 'object') throw new Error('Détails de composition indisponibles.')
+      return {
+        ...data.results,
+        unit_stats: Array.isArray(data.results.unit_stats) ? data.results.unit_stats.filter((row: any) => row && typeof row === 'object').map((row: any) => ({ ...row, tiers: Array.isArray(row.tiers) ? row.tiers : [] })) : [],
+        itemNames: Array.isArray(data.results.itemNames) ? data.results.itemNames.filter((row: any) => row && typeof row === 'object').map((row: any) => ({
+          ...row,
+          units: Array.isArray(row.units) ? row.units.filter((unit: any) => unit && typeof unit === 'object') : [],
+        })) : [],
+      } as CompDetails
+    })
+  compDetailsRequests.set(key, request)
+  request.catch(() => {
+    if (compDetailsRequests.get(key) === request) compDetailsRequests.delete(key)
+  })
+  return request
 }
 
 export function getItem(apiName: string): Item {

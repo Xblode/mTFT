@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search, SlidersHorizontal, ChevronDown, RefreshCw, Swords, Trophy, Users, Info, ExternalLink, LoaderCircle } from 'lucide-react'
-import { Comp, CompDetails, fetchCompDetails, fetchCurrentComps, getItem } from './api/metatft'
+import { Comp, CompDetails, ItemBuildStat, UnitItemStat, fetchCompDetails, fetchCurrentComps, getItem } from './api/metatft'
 
 type ApiState = 'loading' | 'ready' | 'error' | 'empty'
 
@@ -110,10 +110,10 @@ function App() {
                 const bestItems = compDetails.itemNames.map(build => {
                   const unitItem = build.units?.find(stat => stat.units === unit.apiName)
                   return unitItem ? { build, unitItem } : null
-                }).filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+                }).filter((entry): entry is { build: ItemBuildStat; unitItem: UnitItemStat } => entry !== null)
                   .sort((a, b) => b.unitItem.item_pick - a.unitItem.item_pick).slice(0, 3)
                 return <div className="detail-unit" key={unit.apiName + i}>
-                  <div className="detail-avatar" title={unit.name} style={unit.image ? {backgroundImage:`url(${unit.image})`} : undefined}>{!unit.image && unit.name.slice(0, 1)}</div>
+                  <div className="detail-avatar" title={[unit.name, unit.cost ? `${unit.cost} PO` : '', unit.traits.join(', '), unit.description ?? ''].filter(Boolean).join(' — ')} style={unit.image ? {backgroundImage:`url(${unit.image})`} : undefined}>{!unit.image && unit.name.slice(0, 1)}</div>
                   <div className="detail-unit-body">
                     <div className="detail-unit-heading"><strong>{unit.name}</strong><small>{unit.cost ? `${unit.cost} PO` : 'Coût non renseigné'}{unitStats ? ` · ${(unitStats.pcnt * 100).toFixed(0)}% de présence` : ''}</small></div>
                     <div className="star-rates">{[3,2,1].map(star => { const stat = unitStats?.tiers.find(t => t.tier === star); return <span key={star} title={stat ? `${(stat.pcnt * 100).toFixed(1)}% · moyenne ${stat.avg.toFixed(2)}` : 'Pas de données'}>{'★'.repeat(star)} <i>{stat ? `${(stat.pcnt * 100).toFixed(0)}%` : '—'}</i></span> })}</div>

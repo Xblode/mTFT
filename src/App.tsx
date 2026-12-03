@@ -110,7 +110,7 @@ function App() {
                 const bestItems = compDetails.itemNames.map(build => {
                   const unitItem = build.units?.find(stat => stat.units === unit.apiName)
                   return unitItem ? { build, unitItem } : null
-                }).filter((entry): entry is { build: typeof compDetails.itemNames[number]; unitItem: typeof compDetails.itemNames[number]['units'][number] } => Boolean(entry))
+                }).filter((entry): entry is NonNullable<typeof entry> => entry !== null)
                   .sort((a, b) => b.unitItem.item_pick - a.unitItem.item_pick).slice(0, 3)
                 return <div className="detail-unit" key={unit.apiName + i}>
                   <div className="detail-avatar" title={unit.name} style={unit.image ? {backgroundImage:`url(${unit.image})`} : undefined}>{!unit.image && unit.name.slice(0, 1)}</div>

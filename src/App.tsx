@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Comp, CompDetails, ItemBuildStat, UnitItemStat, fetchCompDetails, fetchCurrentComps, getItem } from './api/metatft'
 import { LayoutShell } from './components/Layout/LayoutShell'
 import { Button } from './components/ui/atoms/Button'
@@ -7,6 +7,108 @@ import { Ico } from './Ico'
 import { tip } from './components/ui/molecules/Tooltip'
 
 type ApiState = 'loading' | 'ready' | 'error' | 'empty'
+
+
+type ChampionStripProps = { comp: Comp }
+
+function getBestChampionItems(details: CompDetails | null, championApiName: string) {
+  const scores = new Map<string, number>()
+  for (const build of details?.itemNames ?? []) {
+    const unit = (Array.isArray(build.units) ? build.units : []).find(entry => entry.units === championApiName)
+    if (!unit) continue
+    const weight = Math.max(0, Number(unit.item_pick) || 0)
+    const ids = [...new Set(String(build.itemNames ?? '').split('&').map(id => id.trim()).filter(Boolean))]
+    for (const id of ids) scores.set(id, (scores.get(id) ?? 0) + weight)
+  }
+  return [...scores.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => getItem(id))
+}
+
+function ChampionStrip({ comp }: ChampionStripProps) {
+  const stripRef = useRef<HTMLSpanElement>(null)
+  const [details, setDetails] = useState<CompDetails | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let requested = false
+    const load = async () => {
+      if (requested) return
+      requested = true
+      setLoading(true)
+      try {
+        const result = await fetchCompDetails(comp.id, comp.clusterId)
+        if (active) setDetails(result)
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : 'Objets indisponibles')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    const node = stripRef.current
+    if (!node) return
+    if (typeof IntersectionObserver === 'undefined') {
+      void load()
+      return () => { active = false }
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect()
+        void load()
+      }
+    }, { rootMargin: '650px 0px' })
+    observer.observe(node)
+    return () => {
+      active = false
+      observer.disconnect()
+    }
+  }, [comp.id, comp.clusterId])
+
+  const traits = comp.traitItems?.length
+    ? comp.traitItems
+    : comp.traits.map(name => ({ apiName: name, name, image: undefined as string | undefined }))
+
+  return (
+    <span className="tft-champions-column" ref={stripRef}>
+      <span className="tft-traits">
+        {traits.slice(0, 6).map(trait => (
+          <span className="tft-trait" key={trait.apiName} title={trait.name}>
+            {trait.image && <img src={trait.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+            <span>{trait.name}</span>
+          </span>
+        ))}
+      </span>
+      <span className="tft-units">
+        {comp.units.map(unit => {
+          const bestItems = getBestChampionItems(details, unit.apiName)
+          return (
+            <span className="tft-champion-card" key={unit.apiName} {...tip(unit.name, unit.cost ? String(unit.cost) + ' PO' : undefined)}>
+              <span className="tft-champion-portrait-frame">
+                <span className="tft-champion-fallback">{unit.name.slice(0, 1)}</span>
+                {unit.image && <img className="tft-champion-portrait" src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                <span className="tft-champion-items" aria-label="Trois meilleurs objets">
+                  {[0, 1, 2].map(slot => {
+                    const item = bestItems[slot]
+                    return (
+                      <span className="tft-champion-item" key={slot} title={item?.name ?? (loading ? 'Chargement des objets' : 'Objet non disponible')}>
+                        <span>{item?.name?.slice(0, 1) ?? '·'}</span>
+                        {item?.image && <img src={item.image} alt={item.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                      </span>
+                    )
+                  })}
+                </span>
+              </span>
+              <span className="tft-champion-name">{unit.name}</span>
+            </span>
+          )
+        })}
+      </span>
+      {loading && <span className="tft-assets-loading">Chargement des objets recommandés…</span>}
+      {error && <span className="tft-assets-error" title={error}>Objets indisponibles</span>}
+    </span>
+  )
+}
 
 function App() {
   const [comps, setComps] = useState<Comp[]>([])
@@ -155,11 +257,9 @@ function App() {
                 <span className="tft-rank">{String(index + 1).padStart(2, '0')}</span>
                 <span className="tft-comp-title">
                   <span className="tft-comp-name">{comp.name}</span>
-                  <span className="tft-traits">{(comp.traitItems?.length ? comp.traitItems : comp.traits.map(name => ({ apiName: name, name, image: undefined as string | undefined }))).slice(0, 4).map(trait => <span className="tft-trait" key={trait.apiName} title={trait.name}>{trait.image && <img src={trait.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}<span>{trait.name}</span></span>)}</span>
+                  <span className="tft-comp-subtitle">{comp.units.length} champions · {comp.games.toLocaleString('fr-FR')} parties analysées</span>
                 </span>
-                <span className="tft-units">{comp.units.map(unit => (
-                  <span className="tft-unit" key={unit.apiName} {...tip(unit.name, unit.cost ? `${unit.cost} PO` : undefined)}><span className="tft-unit-fallback">{unit.name.slice(0, 1)}</span>{unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}{unit.cost != null && <span className="tft-unit-cost">{unit.cost}</span>}</span>
-                ))}</span>
+                <ChampionStrip comp={comp} />
                 <span className="tft-metric"><span>AVG</span><strong>{comp.avgPlacement.toFixed(2)}</strong></span>
                 <span className="tft-metric"><span>TOP 4</span><strong>{comp.topFour != null ? `${(comp.topFour * 100).toFixed(1)} %` : '—'}</strong></span>
                 <span className="tft-metric"><span>PARTIES</span><strong>{comp.games.toLocaleString('fr-FR')}</strong></span>

@@ -33,14 +33,16 @@ function asNumber(value: unknown): number | undefined {
 let itemCatalog: Map<string, Item> = new Map()
 
 export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: string; setName: string }> {
-  const [meta, gameData] = await Promise.all([
+  const [meta, stats, gameData] = await Promise.all([
     getJson<any>(`${API}/comps_data?queue=1100`),
+    getJson<any>(`${API}/comps_stats?queue=1100&patch=current&days=3&rank=CHALLENGER,DIAMOND,EMERALD,GRANDMASTER,MASTER,PLATINUM&permit_filter_adjustment=true`),
     getJson<any>(CDRAGON),
   ])
   const setKey = String(meta?.tft_set ?? meta?.results?.data?.tft_set ?? 'TFTSet19')
   const metaData = meta?.results?.data
   const clusterRows = metaData?.cluster_details
   const games = meta?.results?.games
+  const placementRows = new Map<string, number[]>((stats?.results ?? []).map((row: any) => [String(row.cluster), Array.isArray(row.places) ? row.places.map((v: unknown) => Number(v) || 0) : []]))
   const clusterId = String(metaData?.cluster_id ?? meta?.cluster_id ?? '')
   if (!clusterRows || typeof clusterRows !== 'object' || !games || !clusterId) {
     throw new Error('La structure comps_data de MetaTFT a changé ou est incomplète.')
@@ -71,8 +73,11 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
 
   const rows = Object.entries(clusterRows as Record<string, any>).flatMap(([id, cluster]) => {
     const game = Array.isArray(games[id]) ? games[id][0] : undefined
-    const count = asNumber(game?.count) ?? 0
-    const avgPlacement = asNumber(game?.avg)
+    const places = placementRows.get(id) ?? []
+    const countFromPlacements = places.reduce((sum, value) => sum + value, 0)
+    const count = countFromPlacements || asNumber(game?.count) || 0
+    const avgFromPlacements = countFromPlacements ? places.reduce((sum, value, index) => sum + value * (index + 1), 0) / countFromPlacements : undefined
+    const avgPlacement = avgFromPlacements ?? asNumber(game?.avg)
     if (!count || avgPlacement === undefined) return []
     const units = splitList(cluster?.units_string).map(apiName =>
       championMap.get(apiName) ?? { apiName, name: apiName, traits: [] },
@@ -86,8 +91,8 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
       units,
       traits,
       avgPlacement,
-      topFour: asNumber(game?.top4_rate ?? game?.top_four),
-      winRate: asNumber(game?.win_rate ?? game?.winrate),
+      topFour: countFromPlacements ? places.slice(0, 4).reduce((sum, value) => sum + value, 0) / countFromPlacements : asNumber(game?.top4_rate ?? game?.top_four),
+      winRate: countFromPlacements ? places[0] / countFromPlacements : asNumber(game?.win_rate ?? game?.winrate),
       games: count,
       pickRate: 0,
       itemNames: Array.isArray(cluster?.top_itemNames) ? cluster.top_itemNames.map(String) : [],

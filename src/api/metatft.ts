@@ -51,7 +51,7 @@ export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: strin
   // CommunityDragon peut exposer le set sous son mutator ou son numéro.
   // MetaTFT et CommunityDragon ne garantissent pas toujours le même format.
   const setEntries: any[] = Array.isArray(gameData?.setData) ? gameData.setData : []
-  const setNumber = setKey.match(/\\d+/)?.[0]
+  const setNumber = setKey.match(/\d+/)?.[0]
   const normalizeSet = (value: unknown) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
   const setData = setEntries.find((entry: any) =>
     normalizeSet(entry?.mutator) === normalizeSet(setKey) ||

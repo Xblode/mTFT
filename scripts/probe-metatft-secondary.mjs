@@ -36,3 +36,36 @@ for(const term of ['comp_options','units_distribution','unit_items_processed','a
  const indexes=[...js.matchAll(new RegExp(term.replace(/[.*+?^$|[\]\\]/g,'\\$&'),'g'))].slice(0,8).map(m=>m.index)
  console.log('CONTEXT',JSON.stringify({term,contexts:indexes.map(index=>js.slice(Math.max(0,index-500),Math.min(js.length,index+1000)))}))
 }
+
+
+const inspect = (label, data) => {
+  const shape = value => {
+    if (Array.isArray(value)) return {kind:'array',length:value.length,first:value[0],second:value[1]}
+    if (value && typeof value === 'object') return {kind:'object',keys:Object.keys(value).slice(0,40),sample:Object.fromEntries(Object.entries(value).slice(0,8))}
+    return value
+  }
+  console.log('DEEP',JSON.stringify({label,shape:shape(data)}))
+}
+const processed=await (await fetch(comps+'/unit_items_processed')).json()
+inspect('unit_items_processed.units.DA_19_Ahri',processed?.units?.DA_19_Ahri)
+inspect('unit_items_processed.units.DA_Gnar19',processed?.units?.DA_Gnar19)
+inspect('unit_items_processed.itemNames.DA_InfinityEdge',processed?.itemNames?.DA_InfinityEdge)
+const augment=await (await fetch(stat+'/augments_tiers')).json()
+inspect('augments_tiers.content.content.tierList',augment?.content?.content?.tierList)
+const profile=await (await fetch('https://api.metatft.com/public/profile/lookup_by_riotid/euw1/Sologesang/EUW?source=full_profile&tft_set=TFTSet19')).json()
+inspect('profile.matches',profile?.matches)
+inspect('profile.summoner',profile?.summoner)
+inspect('profile.ranked',profile?.ranked)
+const versions=await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json()
+console.log('DDRAGON_VERSION',JSON.stringify(versions.slice(0,4)))
+const ddragonVersion=versions[0]
+for(const file of ['tft-champion.json','tft-item.json','tft-trait.json','tft-augments.json','tft-augment.json']) {
+ const url='https://ddragon.leagueoflegends.com/cdn/'+ddragonVersion+'/data/en_US/'+file
+ try{
+  const res=await fetch(url)
+  const data=await res.json().catch(()=>({}))
+  const values=data?.data
+  const first=values&&typeof values==='object'?Object.entries(values)[0]:undefined
+  console.log('DDRAGON',JSON.stringify({file,status:res.status,version:ddragonVersion,keys:Object.keys(data??{}),dataCount:values?Object.keys(values).length:0,first:first?{key:first[0],value:first[1]}:data?.error}))
+ }catch(error){console.log('DDRAGON_ERROR',JSON.stringify({file,error:String(error)}))}
+}

@@ -1234,7 +1234,7 @@ function App() {
         </div>}
         <div className="tft-comps-settings">
           <div className="tft-situational-wrap"><button type="button" className={situational ? 'tft-situational is-active' : 'tft-situational'} onClick={() => setSituational(value => !value)} aria-pressed={situational} {...tip('Inclure les compositions situationnelles')}>Situationnel <Ico name={situational ? 'check' : 'x'} /></button></div>
-          <div className="tft-sort-control"><span>Trier :</span><select className="tft-select" value={sort} onChange={e => setSort(e.target.value)} {...tip('Trier les compositions')}><option value="placement">Avg Placement</option><option value="top4">Top 4</option><option value="winrate">Top 1</option><option value="pickrate">Taux de sélection</option><option value="winrate">Taux de victoire</option></select></div>
+          <div className="tft-sort-control"><span>Trier :</span><select className="tft-select" value={sort} onChange={e => setSort(e.target.value)} {...tip('Trier les compositions')}><option value="placement">Avg Placement</option><option value="top4">Top 4</option><option value="pickrate">Taux de sélection</option><option value="winrate">Taux de victoire</option></select></div>
           <div className="tft-sort-direction" role="group" aria-label="Sens du tri">
             <button type="button" aria-pressed={ascending} className={ascending ? 'is-active' : ''} onClick={() => setAscending(true)} {...tip('Ordre croissant')}><Ico name="up" /></button>
             <button type="button" aria-pressed={!ascending} className={!ascending ? 'is-active' : ''} onClick={() => setAscending(false)} {...tip('Ordre décroissant')}><Ico name="down" /></button>

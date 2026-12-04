@@ -229,7 +229,7 @@ function getEarlyOptionBoards(details: CompDetails | undefined, comp: Comp) {
     if (board.level < 4 || board.level > 7) continue
     unique.set(board.id, board)
   }
-  return [...unique.values()].sort((a, b) => a.level - b.level || (b.count ?? 0) - (a.count ?? 0))
+  return [...unique.values()].sort((a, b) => a.level - b.level || (b.score ?? 0) - (a.score ?? 0) || (b.count ?? 0) - (a.count ?? 0))
 }
 
 function getLevelOptionBoards(details: CompDetails | undefined, comp: Comp, level: number) {
@@ -329,10 +329,11 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
           </div>
           <div className="tft-early-board-list">
             {[4, 5, 6, 7].map(level => {
-              const boards = earlyBoards.filter(entry => entry.level === level).slice(0, 5)
+              const boards = earlyBoards.filter(entry => entry.level === level).slice(0, 1)
+              const optionLabel = level === 4 ? 'Option pour niveau 4' : 'Option 1 pour niveau ' + level
               return (
                 <div id={comp.id + '-early-level-' + level} key={level}>
-                  {boards.length > 0 ? boards.map((board, index) => renderBoard(board, 'Option ' + (index + 1))) : (
+                  {boards.length > 0 ? boards.map(board => renderBoard(board, optionLabel)) : (
                     <div className={focusedEarlyLevel === level ? 'tft-option-row tft-option-row-missing is-focused' : 'tft-option-row tft-option-row-missing'}>
                       <div className="tft-option-board-main">
                         <div className="tft-option-level">Niveau {level}</div>

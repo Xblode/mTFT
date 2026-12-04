@@ -22,12 +22,6 @@ jobs:
       - name: Download official TFT icons
         if: github.event_name == 'workflow_dispatch'
         run: npm run assets:sync
-      - name: Probe MetaTFT data contracts
-        if: github.event_name == 'push'
-        run: node scripts/probe-metatft.mjs
-      - name: Probe MetaTFT secondary APIs
-        if: github.event_name == 'push'
-        run: node scripts/probe-metatft-secondary.mjs
       - name: Build
         run: npm run build
       - name: Commit downloaded assets

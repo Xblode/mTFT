@@ -453,12 +453,12 @@ export function fetchCompDetails(compId: string, clusterId: string): Promise<Com
 
 
 export function getAllChampions(): Champion[] {
+  const source = activeChampionApiKeys.size > 0
+    ? [...activeChampionApiKeys].map(apiName => championCatalog.get(apiName)).filter((champion): champion is Champion => champion !== undefined)
+    : [...new Set(championCatalog.values())].filter(champion => activeChampionKeys.has(normalizeTftId(champion.apiName)))
   const unique = new Map<string, Champion>()
-  for (const champion of new Set(championCatalog.values())) {
-    const isActive = activeChampionApiKeys.size > 0
-      ? activeChampionApiKeys.has(champion.apiName)
-      : activeChampionKeys.has(normalizeTftId(champion.apiName))
-    if (!isActive || Number(champion.cost) < 1 || Number(champion.cost) > 7 || !(champion.traits?.length ?? 0)) continue
+  for (const champion of source) {
+    if (Number(champion.cost) < 1 || Number(champion.cost) > 7 || !(champion.traits?.length ?? 0)) continue
     const key = normalizeTftId(champion.name || champion.apiName)
     if (key && !unique.has(key)) unique.set(key, champion)
   }

@@ -684,7 +684,7 @@
 .tft-positioning-unit{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;clip-path:inherit;background:var(--bg-panel);color:var(--t1)}
 .tft-positioning-unit img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.88}
 .tft-positioning-unit small{position:absolute;right:0;bottom:2px;left:0;overflow:hidden;padding:2px 1px;background:#111c;color:#fff;font-size:7px;line-height:1.1;text-align:center;text-overflow:ellipsis;white-space:nowrap}
-.tft-positioning-unit+.tft-positioning-unit{display:none}
+.tft-positioning-hex.is-multi .tft-positioning-unit{width:50%;clip-path:none}\n.tft-positioning-hex.is-multi .tft-positioning-unit img{opacity:1}\n.tft-positioning-hex.is-multi .tft-positioning-unit small{display:none}
 .tft-positioning-empty{padding:18px 10px;border:1px dashed var(--line);border-radius:var(--r-ctl);color:var(--t3);font-size:var(--fs-xs);text-align:center}
 .tft-positioning-legend{margin-top:5px;color:var(--t3);font-size:9px;line-height:1.4}
 @media(max-width:900px){

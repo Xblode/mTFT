@@ -825,6 +825,19 @@ function MatchHistoryPage({
 }
 
 function App() {
+  const [page, setPage] = useState<MainPage>('comps')
+  const [overview, setOverview] = useState<GlobalTftOverview | null>(null)
+  const [overviewState, setOverviewState] = useState<ApiState>('loading')
+  const [overviewError, setOverviewError] = useState('')
+  const [augmentTierList, setAugmentTierList] = useState<AugmentTierList | null>(null)
+  const [augmentState, setAugmentState] = useState<ApiState>('loading')
+  const [augmentError, setAugmentError] = useState('')
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [riotId, setRiotId] = useState('')
+  const [profileRegion, setProfileRegion] = useState('euw1')
+  const [profile, setProfile] = useState<PublicProfile | null>(null)
+  const [profileLoading, setProfileLoading] = useState(false)
+  const [profileError, setProfileError] = useState('')
   const [comps, setComps] = useState<Comp[]>([])
   const [state, setState] = useState<ApiState>('loading')
   const [error, setError] = useState('')
@@ -853,6 +866,7 @@ function App() {
   useEffect(() => {
     let active = true
     setState('loading')
+    setError('')
     fetchCurrentComps({ queue, patch: patchFilter, days, rank: rankPreset, permitFilterAdjustment: situational, catalogue })
       .then(data => {
         if (!active) return
@@ -868,6 +882,30 @@ function App() {
       })
     return () => { active = false }
   }, [refreshKey, queue, patchFilter, days, rankPreset, situational, catalogue])
+
+  useEffect(() => {
+    if (page === 'champions' || page === 'items') {
+      if (overview) return
+      let active = true
+      setOverviewState('loading')
+      Promise.all([fetchTftCatalog(), fetchGlobalTftOverview()])
+        .then(([, data]) => { if (active) { setOverview(data); setOverviewState('ready') } })
+        .catch(err => { if (active) { setOverviewError(err instanceof Error ? err.message : 'Impossible de récupérer les statistiques.'); setOverviewState('error') } })
+      return () => { active = false }
+    }
+    if (page === 'augments') {
+      if (augmentTierList) return
+      let active = true
+      setAugmentState('loading')
+      Promise.all([fetchTftCatalog(), fetchAugmentTierList()])
+        .then(([, data]) => { if (active) { setAugmentTierList(data); setAugmentState('ready') } })
+        .catch(err => { if (active) { setAugmentError(err instanceof Error ? err.message : 'Tier list indisponible.'); setAugmentState('error') } })
+      return () => { active = false }
+    }
+    if (page === 'history') {
+      void fetchTftCatalog().catch(err => console.warn('[mTFT] Catalogue Data Dragon indisponible pour l’historique :', err))
+    }
+  }, [page, overview, augmentTierList])
 
   const visible = useMemo(() => {
     const filtered = comps.filter(comp => {
@@ -901,6 +939,29 @@ function App() {
     }
   }
 
+  async function submitProfileSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setProfileLoading(true)
+    setProfileError('')
+    setProfile(null)
+    try {
+      const result = await fetchPublicProfile(profileRegion, riotId)
+      setProfile(result)
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Impossible de récupérer ce profil.')
+    } finally {
+      setProfileLoading(false)
+    }
+  }
+
+  const pageTitles: Record<MainPage, { title: string; subtitle: string }> = {
+    comps: { title: 'Compositions', subtitle: 'Classement et statistiques des compositions du set en cours.' },
+    champions: { title: 'Champions', subtitle: 'Statistiques de sélection, placement et objets populaires par champion.' },
+    items: { title: 'Objets', subtitle: 'Popularité des objets, placement moyen et champions qui les portent.' },
+    augments: { title: 'Augments', subtitle: 'Tier list éditoriale MetaTFT et descriptions officielles du set.' },
+    history: { title: 'Historique des parties', subtitle: 'Retrouve les parties publiques associées à un Riot ID.' },
+  }
+
   const sidebar = (
     <>
       <div className="side-tools">
@@ -914,9 +975,11 @@ function App() {
         <div className="sec">
           <div className="sec-h"><div className="sec-t"><span className="side-row-label">Teamfight Tactics</span></div></div>
           <div className="sec-b">
-            <button className="side-row current" type="button"><Ico name="layers" /><span className="side-row-label">Compositions</span></button>
-            <button className="side-row" type="button" disabled><Ico name="box" /><span className="side-row-label">Champions</span><span className="side-row-meta">Bientôt</span></button>
-            <button className="side-row" type="button" disabled><Ico name="disc" /><span className="side-row-label">Objets</span><span className="side-row-meta">Bientôt</span></button>
+            <button className={page === 'comps' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('comps')}><Ico name="layers" /><span className="side-row-label">Compositions</span></button>
+            <button className={page === 'champions' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('champions')}><Ico name="box" /><span className="side-row-label">Champions</span></button>
+            <button className={page === 'items' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('items')}><Ico name="disc" /><span className="side-row-label">Objets</span></button>
+            <button className={page === 'augments' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('augments')}><Ico name="sparkles" /><span className="side-row-label">Augments</span></button>
+            <button className={page === 'history' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('history')}><Ico name="history" /><span className="side-row-label">Historique des parties</span></button>
           </div>
         </div>
         <div className="sec">
@@ -955,16 +1018,32 @@ function App() {
       <section className="tft-hero">
         <div className="tft-hero-main">
           <div className="tft-eyebrow">TEAMFIGHT TACTICS <Badge variant="ghost">Set actif</Badge></div>
-          <h1>Compositions</h1>
-          <p className="tft-subtitle">Classement et statistiques des compositions du set en cours.</p>
+          <h1>{pageTitles[page].title}</h1>
+          <p className="tft-subtitle">{pageTitles[page].subtitle}</p>
         </div>
         <div className="tft-facts">
-          <div className="tft-fact"><span>Set</span><strong>{setName}</strong></div>
-          <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
-          <div className="tft-fact"><span>Compositions</span><strong>{state === 'ready' ? visible.length : '—'}</strong></div>
+          {page === 'comps' ? <>
+            <div className="tft-fact"><span>Set</span><strong>{setName}</strong></div>
+            <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
+            <div className="tft-fact"><span>Compositions</span><strong>{state === 'ready' ? visible.length : '—'}</strong></div>
+          </> : page === 'champions' ? <>
+            <div className="tft-fact"><span>Champions</span><strong>{overview ? Object.keys(overview.units).length : '—'}</strong></div>
+            <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
+          </> : page === 'items' ? <>
+            <div className="tft-fact"><span>Objets</span><strong>{overview ? Object.keys(overview.itemNames).length : '—'}</strong></div>
+            <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
+          </> : page === 'augments' ? <>
+            <div className="tft-fact"><span>Augments classés</span><strong>{augmentTierList?.content?.content?.tierList?.reduce((sum, group) => sum + group.content.length, 0) ?? '—'}</strong></div>
+            <div className="tft-fact"><span>Set</span><strong>{augmentTierList?.tft_set ?? '—'}</strong></div>
+          </> : <>
+            <div className="tft-fact"><span>Source</span><strong>MetaTFT</strong></div>
+            <div className="tft-fact"><span>Région</span><strong>{profileRegion.toUpperCase()}</strong></div>
+          </>}
         </div>
       </section>
 
+      {page === 'comps' ? (
+        <>
       <section className="tft-config-toolbar" aria-label="Configuration des compositions">
         <div className="tft-stats-filters">
           <span className="tft-filter-icon" aria-hidden="true"><Ico name="sliders" /></span>
@@ -1063,7 +1142,17 @@ function App() {
         })}
       </section>
 
-      <footer className="tft-footer"><span>mTFT · interface indépendante de Riot Games</span><span>Sources : <a href="https://www.metatft.com/" target="_blank" rel="noreferrer">MetaTFT</a> · CommunityDragon</span></footer>
+            <footer className="tft-footer"><span>mTFT · interface indépendante de Riot Games</span><span>Sources : <a href="https://www.metatft.com/" target="_blank" rel="noreferrer">MetaTFT</a> · CommunityDragon</span></footer>
+        </>
+      ) : page === 'champions' ? (
+        <ChampionsPage overview={overview} loading={overviewState === 'loading'} error={overviewError} query={catalogQuery} onQueryChange={setCatalogQuery} />
+      ) : page === 'items' ? (
+        <ItemsPage overview={overview} loading={overviewState === 'loading'} error={overviewError} query={catalogQuery} onQueryChange={setCatalogQuery} />
+      ) : page === 'augments' ? (
+        <AugmentsPage tierList={augmentTierList} loading={augmentState === 'loading'} error={augmentError} query={catalogQuery} onQueryChange={setCatalogQuery} />
+      ) : (
+        <MatchHistoryPage profile={profile} loading={profileLoading} error={profileError} riotId={riotId} onRiotIdChange={setRiotId} region={profileRegion} onRegionChange={setProfileRegion} onSubmit={submitProfileSearch} />
+      )}
     </LayoutShell>
   )
 }

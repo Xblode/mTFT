@@ -1337,13 +1337,14 @@ function App() {
                   <span className="tft-start-picker-cost">{group.cost} PO</span>
                   {group.champions.map(champion => {
                     const selected = startChampions.includes(champion.apiName)
-                    return <button type="button" key={champion.apiName} className={selected ? 'tft-start-champion is-selected cost-' + group.cost : 'tft-start-champion cost-' + group.cost} aria-pressed={selected} title={champion.name + ' · ' + group.cost + ' PO'} onClick={() => setStartChampions(current => selected ? current.filter(id => id !== champion.apiName) : [...current, champion.apiName])}>
+                    const dimmed = startChampions.length > 0 && !selected
+                    return <button type="button" key={champion.apiName} className={'tft-start-champion cost-' + group.cost + (selected ? ' is-selected' : '') + (dimmed ? ' is-dimmed' : '')} aria-pressed={selected} aria-label={champion.name + ' · ' + group.cost + ' PO'} title={champion.name} {...tip(champion.name)} onClick={() => setStartChampions(current => selected ? current.filter(id => id !== champion.apiName) : [...current, champion.apiName])}>
                       {champion.image ? <img src={champion.image} alt={champion.name} loading="lazy" /> : <span>{champion.name.slice(0, 1)}</span>}
                     </button>
                   })}
                 </div>)}
               </div>
-              {startChampions.length > 0 && <><span className="tft-start-picker-count">{startChampions.length} sélectionné{startChampions.length > 1 ? 's' : ''}</span><button type="button" className="tft-start-picker-clear" onClick={() => setStartChampions([])}>Effacer</button></>}
+
             </div>}
           </div>
           <div className="tft-facts">

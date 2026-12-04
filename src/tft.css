@@ -573,3 +573,64 @@
   .tft-detail-panel{padding:12px}
 }
 
+
+
+/* Champion-based team builder */
+.tft-team-builder{display:flex;flex-direction:column;gap:14px;min-width:0;padding:20px 24px 28px}
+.tft-builder-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.tft-builder-heading h1{margin:0;color:var(--t1);font-size:var(--fs-2xl);font-weight:600;line-height:1.25}
+.tft-builder-heading p{margin:5px 0 0;color:var(--t2);font-size:var(--fs-sm)}
+.tft-builder-selection{display:flex;align-items:center;gap:7px;flex:none;color:var(--t3);font-size:var(--fs-xs)}
+.tft-builder-selection strong{color:var(--t1);font-size:20px;font-variant-numeric:tabular-nums}
+.tft-builder-selection button{margin-left:7px;padding:5px 8px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--bg-panel);color:var(--t2);font:inherit;cursor:pointer}
+.tft-builder-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--bg-panel)}
+.tft-builder-modes{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--bg-content)}
+.tft-builder-modes button{height:30px;padding:0 11px;border:0;border-radius:var(--r-ctl);background:transparent;color:var(--t2);font-size:var(--fs-sm);cursor:pointer}
+.tft-builder-modes button.is-active{background:var(--bg-panel);color:var(--t1);box-shadow:0 1px 3px #0003}
+.tft-builder-search{display:flex;align-items:center;gap:8px;flex:1;min-width:170px;max-width:360px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--bg-content);color:var(--t3)}
+.tft-builder-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--t1);font:inherit}
+.tft-builder-count{margin-left:auto;color:var(--t3);font-size:var(--fs-xs)}
+.tft-builder-roster{display:flex;flex-direction:column;gap:9px}
+.tft-builder-cost-group{display:flex;align-items:center;gap:12px;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--bg-panel)}
+.tft-builder-cost-group>header{display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;width:42px;flex:none;color:var(--t2);font-size:var(--fs-xs)}
+.tft-builder-cost-group>header strong{color:var(--t1);font-size:var(--fs-sm)}
+.tft-builder-cost-group>header span{color:var(--t3);font-variant-numeric:tabular-nums}
+.tft-builder-champions{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:7px;flex:1;min-width:0}
+.tft-builder-champion{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:4px 3px;border:1px solid transparent;border-radius:var(--r-ctl);background:transparent;color:var(--t2);cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.tft-builder-champion:hover{background:var(--bg-hover);color:var(--t1)}
+.tft-builder-champion.is-selected{border-color:var(--sel-line);background:var(--sel-bg);color:var(--t1)}
+.tft-builder-champion-image{position:relative;display:block;width:46px;height:46px;overflow:hidden;border:2px solid var(--line2);border-radius:4px;background:var(--bg-content)}
+.tft-builder-champion.cost-1 .tft-builder-champion-image{border-color:#a5a5a5}
+.tft-builder-champion.cost-2 .tft-builder-champion-image{border-color:#39a86a}
+.tft-builder-champion.cost-3 .tft-builder-champion-image{border-color:#2786d6}
+.tft-builder-champion.cost-4 .tft-builder-champion-image{border-color:#bd58c7}
+.tft-builder-champion.cost-5 .tft-builder-champion-image,.tft-builder-champion.cost-6 .tft-builder-champion-image,.tft-builder-champion.cost-7 .tft-builder-champion-image{border-color:#d6a53f}
+.tft-builder-champion-image>span{position:absolute;inset:0;display:grid;place-items:center;color:var(--t3);font-weight:700}
+.tft-builder-champion-image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tft-builder-champion-image i{position:absolute;right:1px;top:1px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--sel-line);color:#fff;font-style:normal}
+.tft-builder-champion-name{width:100%;overflow:hidden;color:inherit;font-size:10px;line-height:1.2;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+.tft-builder-results{display:flex;flex-direction:column;gap:9px;min-width:0;margin-top:3px}
+.tft-builder-results-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.tft-builder-results-heading h2{margin:0;color:var(--t1);font-size:var(--fs-lg);font-weight:600}
+.tft-builder-results-heading p{margin:3px 0 0;color:var(--t3);font-size:var(--fs-xs)}
+.tft-builder-results-heading>strong{color:var(--t1);font-size:var(--fs-lg);font-variant-numeric:tabular-nums}
+.tft-builder-result-list{display:flex;flex-direction:column;gap:6px}
+.tft-builder-result{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--bg-panel)}
+.tft-builder-result-title{display:flex;flex-direction:column;gap:3px;min-width:160px}
+.tft-builder-result-title strong{color:var(--t1);font-size:var(--fs-sm);font-weight:600}
+.tft-builder-result-title span{color:var(--t3);font-size:var(--fs-xs)}
+.tft-builder-result-units{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.tft-builder-result-units>span{display:grid;place-items:center;width:34px;height:34px;overflow:hidden;border:1px solid var(--line2);border-radius:3px;background:var(--bg-content);color:var(--t2);font-size:11px}
+.tft-builder-result-units>span.is-match{outline:2px solid var(--sel-line);outline-offset:1px}
+.tft-builder-result-units img{width:100%;height:100%;object-fit:cover}
+.tft-builder-empty,.tft-builder-loading,.tft-builder-note{padding:14px;border:1px dashed var(--line2);border-radius:var(--r-ctl);color:var(--t3);font-size:var(--fs-sm)}
+.tft-builder-loading{display:flex;align-items:center;gap:8px}
+@media(max-width:760px){
+ .tft-team-builder{padding:14px 12px 22px}
+ .tft-builder-heading{align-items:flex-start;flex-direction:column}
+ .tft-builder-cost-group{align-items:flex-start;gap:8px;padding:8px}
+ .tft-builder-champions{grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px}
+ .tft-builder-champion-image{width:40px;height:40px}
+ .tft-builder-result{align-items:flex-start;flex-direction:column;gap:9px}
+ .tft-builder-result-units{justify-content:flex-start}
+}

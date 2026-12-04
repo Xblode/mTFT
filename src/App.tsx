@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { AugmentTierList, Comp, CompDetails, CompAugmentTierData, GlobalTftOverview, ItemBuildStat, PublicProfile, UnitItemStat, fetchAugmentTierList, fetchCompAugmentTiers, fetchCompDetails, fetchCurrentComps, fetchGlobalTftOverview, fetchPublicProfile, fetchTftCatalog, getAugment, getChampion, getItem } from './api/metatft'
+import { AugmentTierList, Comp, CompDetails, CompAugmentTierData, GlobalTftOverview, ItemBuildStat, PublicProfile, UnitItemStat, fetchAugmentTierList, fetchCompAugmentTiers, fetchCompDetails, fetchCurrentComps, fetchGlobalTftOverview, fetchPublicProfile, fetchTftCatalog, getAllChampions, getAugment, getChampion, getItem } from './api/metatft'
 import { LayoutShell } from './components/Layout/LayoutShell'
 import { Button } from './components/ui/atoms/Button'
 import { Badge } from './components/ui/atoms/Badge'
@@ -465,25 +465,9 @@ function CompDetailsTabs({ comp, details, loading, error, comps, onPlay }: CompD
       .finally(() => { if (active) setCompAugmentLoading(false) })
     return () => { active = false }
   }, [comp.clusterId, comp.id])
-  const carouselItems = (Array.isArray(details?.first_carousel) ? details.first_carousel : [])
-    .map((entry: any) => {
-      const id = typeof entry === 'string'
-        ? entry
-        : entry?.apiName ?? entry?.itemName ?? entry?.item ?? entry?.itemNames ?? entry?.id ?? entry?.name
-      if (typeof id !== 'string' || !id) return null
-      return {
-        item: getItem(id),
-        count: typeof entry === 'object' && entry !== null ? entry.count ?? entry.frequency : undefined,
-      }
-    })
-    .filter((entry): entry is { item: ReturnType<typeof getItem>; count: unknown } => entry !== null)
-
   const traits = comp.traitItems?.length
     ? comp.traitItems
     : comp.traits.map(name => ({ apiName: name, name, image: undefined as string | undefined }))
-  const finalLevels = Array.isArray(details?.final_levels) ? details.final_levels : []
-  const levelProgression = Array.isArray(details?.levels) ? details.levels : []
-  const compTrends = Array.isArray(details?.trends) ? details.trends : []
   const traitPerformance = (Array.isArray(details?.traits) ? details.traits : [])
     .filter((entry: any) => traits.some(trait => normalizeOptionKey(trait.apiName) === normalizeOptionKey(entry.trait)))
     .sort((a: any, b: any) => Number(b.count ?? 0) - Number(a.count ?? 0))
@@ -528,61 +512,7 @@ function CompDetailsTabs({ comp, details, loading, error, comps, onPlay }: CompD
               <CompOptionsPanel comp={comp} details={details} onPlay={onPlay} />
             </section>
 
-            <div className="tft-quick-side">
-              <section className="tft-detail-section">
-                <div className="tft-section-heading"><h3>Démarrage rapide</h3><span>Statistiques de la composition</span></div>
-                <div className="tft-quick-stats">
-                  <div><span>Placement moyen</span><strong>{comp.avgPlacement.toFixed(2)}</strong></div>
-                  <div><span>Top 4</span><strong>{comp.topFour != null ? (comp.topFour * 100).toFixed(1) + ' %' : '—'}</strong></div>
-                  <div><span>Top 1</span><strong>{comp.winRate != null ? (comp.winRate * 100).toFixed(1) + ' %' : '—'}</strong></div>
-                  <div><span>Parties</span><strong>{comp.games.toLocaleString('fr-FR')}</strong></div>
-                </div>
-              </section>
-
-              <section className="tft-detail-section">
-                <div className="tft-section-heading"><h3>Priorité carrousel</h3></div>
-                {carouselItems.length > 0 ? (
-                  <div className="tft-carousel-priority">
-                    {carouselItems.map((entry, index) => (
-                      <div className="tft-carousel-item" key={entry.item.apiName + index} title={entry.item.name}>
-                        {entry.item.image && <img src={entry.item.image} alt={entry.item.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
-                        <span>{entry.item.name}</span>
-                        {entry.count != null && <small>{String(entry.count)}</small>}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="tft-section-note">La priorité du carrousel n’est pas incluse dans les données reçues pour cette composition.</p>
-                )}
-              </section>
-
-              <section className="tft-detail-section">
-                <div className="tft-section-heading"><h3>Niveau final atteint</h3><span>{finalLevels.length} niveaux</span></div>
-                {finalLevels.length > 0 ? <div className="tft-leveling-list">
-                  {[...finalLevels].sort((a: any, b: any) => Number(a.level) - Number(b.level)).map((entry: any) => (
-                    <div className="tft-leveling-row" key={String(entry.level)}>
-                      <strong>Niveau {entry.level}</strong><span>{Number(entry.count ?? 0).toLocaleString('fr-FR')} parties</span><b>AVG {Number(entry.avg ?? 0).toFixed(2)}</b>
-                    </div>
-                  ))}
-                </div> : <p className="tft-section-note">Pas de répartition de niveau final pour cette composition.</p>}
-              </section>
-              <section className="tft-detail-section">
-                <div className="tft-section-heading"><h3>Progression par round</h3><span>{levelProgression.length} points</span></div>
-                {levelProgression.length > 0 ? <div className="tft-leveling-list">
-                  {levelProgression.map((entry: any, index: number) => (
-                    <div className="tft-leveling-row" key={String(entry.stage) + '-' + String(entry.round) + '-' + index}>
-                      <strong>{entry.stage && entry.round ? 'Stage ' + entry.stage + '-' + entry.round : 'Début de partie'}</strong><span>Niveau {entry.level}</span><b>{Number(entry.count ?? 0).toLocaleString('fr-FR')} parties</b>
-                    </div>
-                  ))}
-                </div> : <p className="tft-section-note">La progression par round n'est pas renseignée.</p>}
-              </section>
-              {compTrends.length > 0 && <section className="tft-detail-section">
-                <div className="tft-section-heading"><h3>Évolution récente</h3><span>{compTrends.length} jours</span></div>
-                <div className="tft-trend-list">{compTrends.slice(-7).map((entry: any) => (
-                  <div className="tft-trend-row" key={String(entry.day)}><span>{new Date(entry.day).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}</span><strong>AVG {Number(entry.avg ?? 0).toFixed(2)}</strong><small>{Number(entry.count ?? 0).toLocaleString('fr-FR')} parties</small></div>
-                ))}</div>
-              </section>}
-            </div>
+            
           </div>
         )}
 
@@ -743,7 +673,7 @@ function CompDetailsTabs({ comp, details, loading, error, comps, onPlay }: CompD
 
 
 
-type MainPage = 'comps' | 'champions' | 'items' | 'augments' | 'history'
+type MainPage = 'comps' | 'champions' | 'items' | 'augments' | 'builder' | 'history'
 
 function formatPercent(value: unknown) {
   const number = Number(value)
@@ -915,6 +845,108 @@ function AugmentsPage({
         })}
       </div>
       <p className="tft-catalog-footnote">Tier list éditoriale publique MetaTFT, pas un classement calculé à partir de taux de victoire. Les icônes et descriptions proviennent du catalogue officiel Riot Data Dragon.</p>
+    </section>
+  )
+}
+
+
+function TeamBuilderPage({ comps }: { comps: Comp[] }) {
+  const [mode, setMode] = useState<'comps' | 'early'>('comps')
+  const [selected, setSelected] = useState<string[]>([])
+  const [search, setSearch] = useState('')
+  const [builderDetails, setBuilderDetails] = useState<Record<string, CompDetails>>({})
+  const [loadingEarly, setLoadingEarly] = useState(false)
+  const [loadedEarly, setLoadedEarly] = useState(false)
+  const [earlyErrors, setEarlyErrors] = useState(0)
+  const champions = useMemo(() => getAllChampions(), [comps])
+  const selectedKeys = useMemo(() => new Set(selected.map(normalizeOptionKey)), [selected])
+
+  useEffect(() => {
+    if (mode !== 'early' || loadedEarly || !comps.length) return
+    let active = true
+    let cursor = 0
+    let errors = 0
+    setLoadingEarly(true)
+    const worker = async () => {
+      while (active) {
+        const index = cursor++
+        if (index >= comps.length) return
+        const comp = comps[index]
+        try {
+          const result = await fetchCompDetails(comp.id, comp.clusterId)
+          if (active) setBuilderDetails(previous => ({ ...previous, [comp.id]: result }))
+        } catch { errors += 1 }
+      }
+    }
+    Promise.all(Array.from({ length: Math.min(4, comps.length) }, () => worker())).finally(() => {
+      if (active) { setEarlyErrors(errors); setLoadingEarly(false); setLoadedEarly(true) }
+    })
+    return () => { active = false }
+  }, [mode, loadedEarly, comps])
+
+  const filteredChampions = champions.filter(champion => champion.name.toLowerCase().includes(search.toLowerCase()))
+  const toggleChampion = (apiName: string) => setSelected(current => current.includes(apiName) ? current.filter(id => id !== apiName) : [...current, apiName])
+  const matches = (units: Array<{ apiName: string }>) => selectedKeys.size === 0 || units.some(unit => selectedKeys.has(normalizeOptionKey(unit.apiName)))
+  const matchingComps = comps.filter(comp => matches(comp.units))
+  const earlyMatches = comps.flatMap(comp => getEarlyOptionBoards(builderDetails[comp.id], comp).filter(board => matches(board.units)).map(board => ({ comp, board })))
+
+  return (
+    <section className="tft-team-builder">
+      <header className="tft-builder-heading">
+        <div>
+          <div className="tft-eyebrow">TEAMFIGHT TACTICS <Badge variant="ghost">Set actif</Badge></div>
+          <h1>Constructeur de composition</h1>
+          <p>Sélectionne un ou plusieurs champions pour trouver les compositions et les boards de début de partie qui les utilisent.</p>
+        </div>
+        <div className="tft-builder-selection"><strong>{selected.length}</strong><span>champion{selected.length > 1 ? 's' : ''} sélectionné{selected.length > 1 ? 's' : ''}</span>{selected.length > 0 && <button type="button" onClick={() => setSelected([])}>Tout effacer</button>}</div>
+      </header>
+      <div className="tft-builder-toolbar">
+        <div className="tft-builder-modes" role="tablist" aria-label="Type de compositions">
+          <button type="button" role="tab" aria-selected={mode === 'comps'} className={mode === 'comps' ? 'is-active' : ''} onClick={() => setMode('comps')}>Compositions finales</button>
+          <button type="button" role="tab" aria-selected={mode === 'early'} className={mode === 'early' ? 'is-active' : ''} onClick={() => setMode('early')}>Début de partie</button>
+        </div>
+        <label className="tft-builder-search"><Ico name="search" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Rechercher un champion…" /></label>
+        <span className="tft-builder-count">{filteredChampions.length} champions</span>
+      </div>
+      <div className="tft-builder-roster">
+        {[1, 2, 3, 4, 5, 6, 7].map(cost => {
+          const group = filteredChampions.filter(champion => champion.cost === cost)
+          if (!group.length) return null
+          return <section className="tft-builder-cost-group" key={cost}>
+            <header><strong>{cost} PO</strong><span>{group.length}</span></header>
+            <div className="tft-builder-champions">
+              {group.map(champion => {
+                const active = selected.includes(champion.apiName)
+                return <button type="button" key={champion.apiName} className={active ? 'tft-builder-champion is-selected cost-' + cost : 'tft-builder-champion cost-' + cost} aria-pressed={active} title={champion.name} onClick={() => toggleChampion(champion.apiName)}>
+                  <span className="tft-builder-champion-image"><span>{champion.name.slice(0, 1)}</span>{champion.image && <img src={champion.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}{active && <i><Ico name="check" /></i>}</span>
+                  <span className="tft-builder-champion-name">{champion.name}</span>
+                </button>
+              })}
+            </div>
+          </section>
+        })}
+      </div>
+      <section className="tft-builder-results">
+        <header className="tft-builder-results-heading"><div><h2>{mode === 'comps' ? 'Compositions correspondantes' : 'Boards de début de partie'}</h2><p>{selected.length ? 'Résultats contenant au moins un champion sélectionné.' : 'Sélectionne un champion pour filtrer les résultats.'}</p></div><strong>{selected.length === 0 ? '—' : (mode === 'comps' ? matchingComps.length : earlyMatches.length)}</strong></header>
+        {mode === 'comps' && <div className="tft-builder-result-list">
+          {selected.length > 0 && matchingComps.map(comp => <article className="tft-builder-result" key={comp.id}>
+            <div className="tft-builder-result-title"><strong>{comp.name}</strong><span>{comp.units.length} champions · AVG {comp.avgPlacement.toFixed(2)} · {comp.games.toLocaleString('fr-FR')} parties</span></div>
+            <div className="tft-builder-result-units">{comp.units.map(unit => <span key={unit.apiName} title={unit.name} className={selectedKeys.has(normalizeOptionKey(unit.apiName)) ? 'is-match' : ''}>{unit.image && <img src={unit.image} alt="" loading="lazy" />}{!unit.image && unit.name.slice(0, 1)}</span>)}</div>
+          </article>)}
+          {selected.length > 0 && matchingComps.length === 0 && <div className="tft-builder-empty">Aucune composition ne contient ces champions.</div>}
+        </div>}
+        {mode === 'early' && <>
+          {loadingEarly && <div className="tft-builder-loading"><Ico name="refresh" /> Analyse des boards de début de partie ({Object.keys(builderDetails).length}/{comps.length})…</div>}
+          {!loadingEarly && earlyErrors > 0 && <p className="tft-builder-note">{earlyErrors} composition(s) n'ont pas pu être analysées.</p>}
+          <div className="tft-builder-result-list">
+            {selected.length > 0 && earlyMatches.map(({ comp, board }) => <article className="tft-builder-result" key={comp.id + board.id}>
+              <div className="tft-builder-result-title"><strong>{comp.name}</strong><span>Niveau {board.level} · {board.units.length} unités</span></div>
+              <div className="tft-builder-result-units">{board.units.map(unit => <span key={unit.apiName} title={unit.name} className={selectedKeys.has(normalizeOptionKey(unit.apiName)) ? 'is-match' : ''}>{unit.image && <img src={unit.image} alt="" loading="lazy" />}{!unit.image && unit.name.slice(0, 1)}</span>)}</div>
+            </article>)}
+            {!loadingEarly && selected.length > 0 && earlyMatches.length === 0 && <div className="tft-builder-empty">Aucun board de début de partie ne contient ces champions.</div>}
+          </div>
+        </>}
+      </section>
     </section>
   )
 }
@@ -1134,6 +1166,7 @@ function App() {
     champions: { title: 'Champions', subtitle: 'Statistiques de sélection, placement et objets populaires par champion.' },
     items: { title: 'Objets', subtitle: 'Popularité des objets, placement moyen et champions qui les portent.' },
     augments: { title: 'Augments', subtitle: 'Tier list éditoriale MetaTFT et descriptions officielles du set.' },
+    builder: { title: 'Constructeur de composition', subtitle: 'Filtre les compositions et les boards de début de partie par champion.' },
     history: { title: 'Historique des parties', subtitle: 'Retrouve les parties publiques associées à un Riot ID.' },
   }
 
@@ -1154,6 +1187,7 @@ function App() {
             <button className={page === 'champions' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('champions')}><Ico name="box" /><span className="side-row-label">Champions</span></button>
             <button className={page === 'items' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('items')}><Ico name="disc" /><span className="side-row-label">Objets</span></button>
             <button className={page === 'augments' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('augments')}><Ico name="sparkle" /><span className="side-row-label">Augments</span></button>
+            <button className={page === 'builder' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('builder')}><Ico name="layers" /><span className="side-row-label">Constructeur de compo</span></button>
             <button className={page === 'history' ? 'side-row current' : 'side-row'} type="button" onClick={() => setPage('history')}><Ico name="history" /><span className="side-row-label">Historique des parties</span></button>
           </div>
         </div>
@@ -1190,32 +1224,34 @@ function App() {
       modCount={visible.length}
       onSelectTab={() => {}}
     >
-      <section className="tft-hero">
-        <div className="tft-hero-main">
-          <div className="tft-eyebrow">TEAMFIGHT TACTICS <Badge variant="ghost">Set actif</Badge></div>
-          <h1>{pageTitles[page].title}</h1>
-          <p className="tft-subtitle">{pageTitles[page].subtitle}</p>
-        </div>
-        <div className="tft-facts">
-          {page === 'comps' ? <>
-            <div className="tft-fact"><span>Set</span><strong>{setName}</strong></div>
-            <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
-            <div className="tft-fact"><span>Compositions</span><strong>{state === 'ready' ? visible.length : '—'}</strong></div>
-          </> : page === 'champions' ? <>
-            <div className="tft-fact"><span>Champions</span><strong>{overview ? Object.keys(overview.units).length : '—'}</strong></div>
-            <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
-          </> : page === 'items' ? <>
-            <div className="tft-fact"><span>Objets</span><strong>{overview ? Object.keys(overview.itemNames).length : '—'}</strong></div>
-            <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
-          </> : page === 'augments' ? <>
-            <div className="tft-fact"><span>Augments classés</span><strong>{augmentTierList?.content?.content?.tierList?.reduce((sum, group) => sum + group.content.length, 0) ?? '—'}</strong></div>
-            <div className="tft-fact"><span>Set</span><strong>{augmentTierList?.tft_set ?? '—'}</strong></div>
-          </> : <>
-            <div className="tft-fact"><span>Source</span><strong>MetaTFT</strong></div>
-            <div className="tft-fact"><span>Région</span><strong>{profileRegion.toUpperCase()}</strong></div>
-          </>}
-        </div>
-      </section>
+      {page !== 'builder' && (
+        <section className="tft-hero">
+          <div className="tft-hero-main">
+            <div className="tft-eyebrow">TEAMFIGHT TACTICS <Badge variant="ghost">Set actif</Badge></div>
+            <h1>{pageTitles[page].title}</h1>
+            <p className="tft-subtitle">{pageTitles[page].subtitle}</p>
+          </div>
+          <div className="tft-facts">
+            {page === 'comps' ? <>
+              <div className="tft-fact"><span>Set</span><strong>{setName}</strong></div>
+              <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
+              <div className="tft-fact"><span>Compositions</span><strong>{state === 'ready' ? visible.length : '—'}</strong></div>
+            </> : page === 'champions' ? <>
+              <div className="tft-fact"><span>Champions</span><strong>{overview ? Object.keys(overview.units).length : '—'}</strong></div>
+              <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
+            </> : page === 'items' ? <>
+              <div className="tft-fact"><span>Objets</span><strong>{overview ? Object.keys(overview.itemNames).length : '—'}</strong></div>
+              <div className="tft-fact"><span>Patch</span><strong>{patch}</strong></div>
+            </> : page === 'augments' ? <>
+              <div className="tft-fact"><span>Augments classés</span><strong>{augmentTierList?.content?.content?.tierList?.reduce((sum, group) => sum + group.content.length, 0) ?? '—'}</strong></div>
+              <div className="tft-fact"><span>Set</span><strong>{augmentTierList?.tft_set ?? '—'}</strong></div>
+            </> : <>
+              <div className="tft-fact"><span>Source</span><strong>MetaTFT</strong></div>
+              <div className="tft-fact"><span>Région</span><strong>{profileRegion.toUpperCase()}</strong></div>
+            </>}
+          </div>
+        </section>
+      )}
 
       {page === 'comps' ? (
         <>
@@ -1335,6 +1371,8 @@ function App() {
         <ItemsPage overview={overview} loading={overviewState === 'loading'} error={overviewError} query={catalogQuery} onQueryChange={setCatalogQuery} />
       ) : page === 'augments' ? (
         <AugmentsPage tierList={augmentTierList} loading={augmentState === 'loading'} error={augmentError} query={catalogQuery} onQueryChange={setCatalogQuery} />
+      ) : page === 'builder' ? (
+        <TeamBuilderPage comps={comps} />
       ) : (
         <MatchHistoryPage profile={profile} loading={profileLoading} error={profileError} riotId={riotId} onRiotIdChange={setRiotId} region={profileRegion} onRegionChange={setProfileRegion} onSubmit={submitProfileSearch} />
       )}

@@ -447,6 +447,12 @@ export function fetchCompDetails(compId: string, clusterId: string): Promise<Com
 }
 
 
+export function getAllChampions(): Champion[] {
+  return [...new Set(championCatalog.values())]
+    .filter(champion => Number(champion.cost) >= 1 && Number(champion.cost) <= 7 && (champion.traits?.length ?? 0) > 0)
+    .sort((a, b) => Number(a.cost ?? 0) - Number(b.cost ?? 0) || a.name.localeCompare(b.name, 'fr'))
+}
+
 export function getChampion(apiName: string): Champion | undefined {
   const normalized = normalizeTftId(apiName)
   const direct = championCatalog.get(apiName) ?? championCatalog.get(normalized)

@@ -1126,7 +1126,7 @@ function App() {
   const [startChampions, setStartChampions] = useState<string[]>([])
   const [startFilterLoading, setStartFilterLoading] = useState(false)
   const [startFilterErrors, setStartFilterErrors] = useState(0)
-  const startChampionGroups = useMemo(() => [1, 2, 3].map(cost => ({ cost, champions: getAllChampions().filter(champion => Number(champion.cost) === cost).sort((a, b) => a.name.localeCompare(b.name, 'fr')) })).filter(group => group.champions.length), [catalogue])
+  const startChampionGroups = useMemo(() => [1, 2, 3].map(cost => ({ cost, champions: getAllChampions().filter(champion => Number(champion.cost) === cost).sort((a, b) => a.name.localeCompare(b.name, 'fr')) })).filter(group => group.champions.length), [catalogue, comps])
   const selectedStartKeys = useMemo(() => new Set(startChampions.map(normalizeOptionKey)), [startChampions])
   const [details, setDetails] = useState<Record<string, CompDetails>>({})
   const detailsRef = useRef(details)

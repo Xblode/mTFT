@@ -350,7 +350,7 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
             <div className="tft-early-board-list">{levelBoards.map((board, index) => renderBoard(board, 'Option ' + (index + 1)))}</div>
           ) : (
             <div className="tft-option-empty">
-              <span>Les trois meilleures compositions de ce niveau seront affichées lorsque les données de boards par niveau seront raccordées.</span>
+              <span>MetaTFT n’a retourné aucun board pour ce niveau avec les filtres actuels.</span>
             </div>
           )}
         </div>
@@ -471,6 +471,9 @@ function CompDetailsTabs({ comp, details, loading, error, comps }: CompDetailsTa
   const finalLevels = Array.isArray(details?.final_levels) ? details.final_levels : []
   const levelProgression = Array.isArray(details?.levels) ? details.levels : []
   const compTrends = Array.isArray(details?.trends) ? details.trends : []
+  const traitPerformance = (Array.isArray(details?.traits) ? details.traits : [])
+    .filter((entry: any) => traits.some(trait => normalizeOptionKey(trait.apiName) === normalizeOptionKey(entry.trait)))
+    .sort((a: any, b: any) => Number(b.count ?? 0) - Number(a.count ?? 0))
   const compAugmentRecommendations = Array.isArray(compAugments?.augments) ? compAugments.augments : []
   const observedAugments = (Array.isArray(details?.augments) ? details.augments : []).filter((entry: any) => typeof entry?.aug === 'string' && entry.aug.trim())
   const matchupRows = (Array.isArray(details?.counters) ? details.counters : [])
@@ -645,6 +648,29 @@ function CompDetailsTabs({ comp, details, loading, error, comps }: CompDetailsTa
                 <div><span>Parties</span><strong>{comp.games.toLocaleString('fr-FR')}</strong></div>
               </div>
             </section>
+            {traitPerformance.length > 0 && <section className="tft-detail-section">
+              <div className="tft-section-heading"><h3>Performance par palier de trait</h3><span>{traitPerformance.length} traits analysés</span></div>
+              <div className="tft-trait-performance-list">
+                {traitPerformance.slice(0, 10).map((entry: any) => {
+                  const trait = traits.find(candidate => normalizeOptionKey(candidate.apiName) === normalizeOptionKey(entry.trait))
+                  const levels = Array.isArray(entry.levels) ? [...entry.levels].sort((a: any, b: any) => Number(a.level) - Number(b.level)) : []
+                  return (
+                    <article className="tft-trait-performance-row" key={entry.trait}>
+                      <div className="tft-trait-performance-heading">
+                        {trait?.image && <img src={trait.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                        <strong>{trait?.name ?? displayTftId(String(entry.trait))}</strong>
+                        <span>{Number(entry.count ?? 0).toLocaleString('fr-FR')} activations</span>
+                      </div>
+                      <div className="tft-trait-performance-levels">
+                        {levels.map((level: any) => (
+                          <span key={String(level.level)}>Palier {level.level} · AVG {Number(level.avg ?? 0).toFixed(2)} · {Number(level.count ?? 0).toLocaleString('fr-FR')} parties</span>
+                        ))}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            </section>}
           </div>
         )}
 
@@ -1239,7 +1265,7 @@ function App() {
       </div>
 
       <section className="tft-results">
-        {state === 'loading' && <div className="tft-state"><Ico name="refresh" /><h2>Récupération des données</h2><p>Connexion à MetaTFT et au catalogue CommunityDragon…</p></div>}
+        {state === 'loading' && <div className="tft-state"><Ico name="refresh" /><h2>Récupération des données</h2><p>Connexion à MetaTFT et aux catalogues Riot Data Dragon / CommunityDragon…</p></div>}
         {state === 'error' && <div className="tft-state"><Ico name="alert" /><h2>Source indisponible</h2><p>{error}</p><Button variant="sm" title="Réessayer le chargement" onClick={() => setRefreshKey(v => v + 1)}>Réessayer</Button></div>}
         {state === 'empty' && <div className="tft-state"><Ico name="info" /><h2>Aucune composition reçue</h2><p>MetaTFT n’a retourné aucune composition pour le set courant.</p></div>}
         {state === 'ready' && visible.length === 0 && <div className="tft-state"><Ico name="search" /><h2>Aucun résultat</h2><p>Essaie un autre terme de recherche.</p></div>}
@@ -1274,7 +1300,7 @@ function App() {
         })}
       </section>
 
-            <footer className="tft-footer"><span>mTFT · interface indépendante de Riot Games</span><span>Sources : <a href="https://www.metatft.com/" target="_blank" rel="noreferrer">MetaTFT</a> · CommunityDragon</span></footer>
+            <footer className="tft-footer"><span>mTFT · interface indépendante de Riot Games</span><span>Sources : <a href="https://www.metatft.com/" target="_blank" rel="noreferrer">MetaTFT</a> · Riot Data Dragon · CommunityDragon</span></footer>
         </>
       ) : page === 'champions' ? (
         <ChampionsPage overview={overview} loading={overviewState === 'loading'} error={overviewError} query={catalogQuery} onQueryChange={setCatalogQuery} />

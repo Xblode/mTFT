@@ -101,7 +101,7 @@ function ChampionStrip({ comp, itemDisplayMode }: ChampionStripProps) {
 
 
 type CompOptionUnit = { apiName: string; name: string; image?: string }
-type CompOptionBoard = { id: string; level: number; units: CompOptionUnit[]; roundWinRate?: number }
+type CompOptionBoard = { id: string; level: number; units: CompOptionUnit[]; roundWinRate?: number; avgPlacement?: number; count?: number; score?: number }
 
 function normalizeOptionKey(value: unknown) {
   return String(value ?? '')
@@ -120,9 +120,9 @@ function optionField(record: any, keys: string[]) {
 }
 
 function optionLevel(value: unknown, fallback?: number): number | undefined {
-  const match = String(value ?? '').match(/(?:level|lvl|niveau)?[ _-]*([4-9]|10)(?:$|[^0-9])/i)
+  const match = String(value ?? '').match(/(?:level|lvl|niveau)?[ _-]*(10|11|[4-9])(?:$|[^0-9])/i)
   const parsed = Number(match?.[1] ?? value)
-  return parsed >= 4 && parsed <= 10 ? parsed : fallback
+  return parsed >= 4 && parsed <= 11 ? parsed : fallback
 }
 
 function optionUnits(raw: any, comp: Comp): CompOptionUnit[] {
@@ -161,7 +161,7 @@ function readBoardWinRate(entry: any): number | undefined {
   const raw = optionField(entry, [
     'round_win_rate', 'roundWinRate', 'round_winrate', 'roundWinrate',
     'win_rate_per_round', 'winRatePerRound', 'winrate_per_round',
-    'win_rate_by_round', 'winRateByRound', 'winrate_by_round',
+    'win_rate_by_round', 'winRateByRound', 'winrate_by_round', 'win',
   ])
   if (raw == null) return undefined
   const value = typeof raw === 'string' ? Number.parseFloat(raw.replace('%', '')) : Number(raw)
@@ -185,7 +185,7 @@ function collectOptionBoards(source: any, comp: Comp, inheritedLevel?: number, d
   if (typeof source !== 'object') return []
 
   const level = optionLevel(optionField(source, ['level', 'lvl', 'niveau', 'unit_count', 'unitCount', 'board_level']), inheritedLevel)
-  const rawUnits = optionField(source, ['units', 'champions', 'board', 'composition', 'comp_units', 'compUnits', 'units_string'])
+  const rawUnits = optionField(source, ['units', 'champions', 'board', 'composition', 'comp_units', 'compUnits', 'units_string', 'units_list', 'unit_list'])
   if (rawUnits != null) {
     const units = optionUnits(rawUnits, comp)
     const inferredLevel = level ?? (units.length >= 4 && units.length <= 10 ? units.length : undefined)
@@ -195,6 +195,9 @@ function collectOptionBoards(source: any, comp: Comp, inheritedLevel?: number, d
         level: inferredLevel,
         units,
         roundWinRate: readBoardWinRate(source),
+        avgPlacement: Number.isFinite(Number(optionField(source, ['avg', 'avg_placement', 'avgPlacement', 'average_placement']))) ? Number(optionField(source, ['avg', 'avg_placement', 'avgPlacement', 'average_placement'])) : undefined,
+        count: Number.isFinite(Number(optionField(source, ['count', 'games', 'matches']))) ? Number(optionField(source, ['count', 'games', 'matches'])) : undefined,
+        score: Number.isFinite(Number(optionField(source, ['score']))) ? Number(optionField(source, ['score'])) : undefined,
       }]
     }
   }
@@ -212,21 +215,21 @@ function getEarlyOptionBoards(details: CompDetails | undefined, comp: Comp) {
     'early_game_options', 'earlyGameOptions', 'early_level_options', 'earlyLevelOptions',
     'early_boards', 'earlyBoards', 'early_game', 'earlyGame',
     'early_comps', 'earlyComps', 'early_game_comps', 'earlyGameComps',
-    'early_compositions', 'earlyCompositions',
+    'early_compositions', 'earlyCompositions', 'early_options',
   ])
   const unique = new Map<string, CompOptionBoard>()
   for (const board of collectOptionBoards(source, comp)) {
     if (board.level < 4 || board.level > 7) continue
     unique.set(board.id, board)
   }
-  return [...unique.values()].sort((a, b) => a.level - b.level)
+  return [...unique.values()].sort((a, b) => a.level - b.level || (b.count ?? 0) - (a.count ?? 0))
 }
 
 function getLevelOptionBoards(details: CompDetails | undefined, comp: Comp, level: number) {
   const source = optionField(details, [
     'options_by_level', 'optionsByLevel', 'boards_by_level', 'boardsByLevel',
     'level_options', 'levelOptions', 'level_comps', 'levelComps',
-    'comp_options', 'compOptions',
+    'comp_options', 'compOptions', 'options',
   ])
   const matching = source && typeof source === 'object'
     ? optionField(source, [String(level), 'level_' + level, 'level' + level, 'lvl' + level, 'lvl_' + level])
@@ -235,16 +238,16 @@ function getLevelOptionBoards(details: CompDetails | undefined, comp: Comp, leve
     .filter(board => board.level === level)
   const unique = new Map<string, CompOptionBoard>()
   for (const board of candidates) unique.set(board.id, board)
-  return [...unique.values()].slice(0, 3)
+  return [...unique.values()].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.count ?? 0) - (a.count ?? 0)).slice(0, 3)
 }
 
 type CompOptionsPanelProps = { comp: Comp; details: CompDetails | undefined }
 
 function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
-  const [active, setActive] = useState<'early' | '7' | '8' | '9' | '10' | 'custom'>('early')
+  const [active, setActive] = useState<'early' | '7' | '8' | '9' | '10' | '11' | 'custom'>('early')
   const [focusedEarlyLevel, setFocusedEarlyLevel] = useState(4)
   const earlyBoards = getEarlyOptionBoards(details, comp)
-  const levelBoards = active === '7' || active === '8' || active === '9' || active === '10'
+  const levelBoards = active === '7' || active === '8' || active === '9' || active === '10' || active === '11'
     ? getLevelOptionBoards(details, comp, Number(active))
     : []
   const tabs = [
@@ -253,6 +256,7 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
     { id: '8' as const, label: 'Niveau 8' },
     { id: '9' as const, label: 'Niveau 9' },
     { id: '10' as const, label: 'Niveau 10' },
+    { id: '11' as const, label: 'Niveau 11' },
     { id: 'custom' as const, label: 'Personnalisé' },
   ]
 
@@ -273,8 +277,9 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
         </div>
       </div>
       <div className="tft-option-rate">
-        <strong>{board.roundWinRate != null ? board.roundWinRate.toFixed(1) + ' %' : '—'}</strong>
-        <span>Taux de victoire par round</span>
+        {board.roundWinRate != null && <span><strong>{board.roundWinRate.toFixed(1)} %</strong><small>Victoire du round</small></span>}
+        {board.avgPlacement != null && <span><strong>{board.avgPlacement.toFixed(2)}</strong><small>Placement moyen final</small></span>}
+        {board.count != null && <span><strong>{board.count.toLocaleString('fr-FR')}</strong><small>Parties</small></span>}
       </div>
     </div>
   )
@@ -316,16 +321,16 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
           </div>
           <div className="tft-early-board-list">
             {[4, 5, 6, 7].map(level => {
-              const board = earlyBoards.find(entry => entry.level === level)
+              const boards = earlyBoards.filter(entry => entry.level === level).slice(0, 5)
               return (
                 <div id={comp.id + '-early-level-' + level} key={level}>
-                  {board ? renderBoard(board) : (
+                  {boards.length > 0 ? boards.map((board, index) => renderBoard(board, 'Option ' + (index + 1))) : (
                     <div className={focusedEarlyLevel === level ? 'tft-option-row tft-option-row-missing is-focused' : 'tft-option-row tft-option-row-missing'}>
                       <div className="tft-option-board-main">
                         <div className="tft-option-level">Niveau {level}</div>
-                        <span className="tft-option-missing-label">Composition non fournie par la source de données</span>
+                        <span className="tft-option-missing-label">Aucune option retournée par MetaTFT pour ce niveau.</span>
                       </div>
-                      <div className="tft-option-rate"><strong>—</strong><span>Taux de victoire par round</span></div>
+                      <div className="tft-option-rate"><span>—<small>Pas de données</small></span></div>
                     </div>
                   )}
                 </div>
@@ -335,7 +340,7 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
         </div>
       )}
 
-      {(active === '7' || active === '8' || active === '9' || active === '10') && (
+      {(active === '7' || active === '8' || active === '9' || active === '10' || active === '11') && (
         <div className="tft-comp-option-content">
           <div className="tft-option-content-heading">
             <strong>Les 3 meilleures options · Niveau {active}</strong>

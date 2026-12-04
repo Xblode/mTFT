@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Comp, CompDetails, ItemBuildStat, UnitItemStat, fetchCompDetails, fetchCurrentComps, getChampion, getItem } from './api/metatft'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { AugmentTierList, Comp, CompDetails, GlobalTftOverview, ItemBuildStat, PublicProfile, PublicProfileMatch, UnitItemStat, fetchAugmentTierList, fetchCompDetails, fetchCurrentComps, fetchGlobalTftOverview, fetchPublicProfile, fetchTftCatalog, getAugment, getChampion, getItem } from './api/metatft'
 import { LayoutShell } from './components/Layout/LayoutShell'
 import { Button } from './components/ui/atoms/Button'
 import { Badge } from './components/ui/atoms/Badge'
@@ -108,8 +108,8 @@ function normalizeOptionKey(value: unknown) {
     .toLowerCase()
     .replace(/^da_/, '')
     .replace(/^tft(?:set)?\d*_?/, '')
+    .replace(/\d+/g, '')
     .replace(/[^a-z0-9]/g, '')
-    .replace(/\d+$/, '')
 }
 
 function optionField(record: any, keys: string[]) {
@@ -568,6 +568,259 @@ function CompDetailsTabs({ comp, details, loading, error }: CompDetailsTabsProps
         )}
       </div>
     </div>
+  )
+}
+
+
+
+type MainPage = 'comps' | 'champions' | 'items' | 'augments' | 'history'
+
+function formatPercent(value: unknown) {
+  const number = Number(value)
+  return Number.isFinite(number) ? (number * 100).toFixed(1) + ' %' : '—'
+}
+function formatAverage(value: unknown) {
+  const number = Number(value)
+  return Number.isFinite(number) && number > 0 ? number.toFixed(2) : '—'
+}
+function displayTftId(value: string) {
+  return value.replace(/^DA_/i, '').replace(/^TFT(?:Set)?\d*_?/i, '').replace(/\\d+/g, ' ').replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\\s+/g, ' ').trim()
+}
+
+function ChampionsPage({
+  overview, loading, error, query, onQueryChange,
+}: {
+  overview: GlobalTftOverview | null
+  loading: boolean
+  error: string
+  query: string
+  onQueryChange: (value: string) => void
+}) {
+  const rows = Object.entries(overview?.units ?? {})
+    .map(([id, stat]) => ({ id, stat, champion: getChampion(id) }))
+    .filter(row => (row.champion?.name ?? displayTftId(row.id)).toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => Number(b.stat.pick ?? 0) - Number(a.stat.pick ?? 0))
+  return (
+    <section className="tft-catalog-page">
+      <div className="tft-catalog-toolbar">
+        <label className="tft-catalog-search"><Ico name="search" /><input value={query} onChange={event => onQueryChange(event.target.value)} placeholder="Rechercher un champion" /></label>
+        <span>{overview ? rows.length + ' champions' : 'Statistiques globales MetaTFT'}</span>
+      </div>
+      {loading && <div className="tft-state"><Ico name="refresh" /><h2>Chargement des champions</h2><p>Récupération des statistiques MetaTFT et du catalogue Riot.</p></div>}
+      {error && <div className="tft-state"><Ico name="alert" /><h2>Catalogue indisponible</h2><p>{error}</p></div>}
+      {!loading && !error && rows.length === 0 && <div className="tft-state"><Ico name="info" /><h2>Aucun champion trouvé</h2><p>Modifie la recherche ou vérifie la source de statistiques.</p></div>}
+      <div className="tft-catalog-list">
+        {rows.map(({ id, stat, champion }) => {
+          const itemIds = (stat.items ?? []).slice(0, 3).map(item => item.itemName)
+          return (
+            <article className="tft-catalog-row" key={id}>
+              <div className="tft-catalog-identity">
+                <div className="tft-catalog-avatar">
+                  <span>{(champion?.name ?? displayTftId(id)).slice(0, 1)}</span>
+                  {champion?.image && <img src={champion.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                </div>
+                <div><strong>{champion?.name ?? displayTftId(id)}</strong><small>{champion?.cost != null ? champion.cost + ' PO' : id}</small></div>
+              </div>
+              <div className="tft-catalog-metrics">
+                <div><span>AVG PLACE</span><strong>{formatAverage(stat.avg)}</strong></div>
+                <div><span>PICK RATE</span><strong>{formatPercent(stat.pick)}</strong></div>
+                <div><span>PARTIES</span><strong>{Number(stat.count ?? 0).toLocaleString('fr-FR')}</strong></div>
+              </div>
+              <div className="tft-catalog-carriers">
+                <span>Objets populaires</span>
+                <div>{itemIds.map(itemId => {
+                  const item = getItem(itemId)
+                  return <span key={itemId} title={item.name}>{item.image ? <img src={item.image} alt={item.name} loading="lazy" /> : item.name.slice(0, 1)}</span>
+                })}</div>
+              </div>
+            </article>
+          )
+        })}
+      </div>
+      <p className="tft-catalog-footnote">Source : MetaTFT · placement moyen, fréquence d'apparition et objets associés sur les parties analysées.</p>
+    </section>
+  )
+}
+
+function ItemsPage({
+  overview, loading, error, query, onQueryChange,
+}: {
+  overview: GlobalTftOverview | null
+  loading: boolean
+  error: string
+  query: string
+  onQueryChange: (value: string) => void
+}) {
+  const rows = Object.entries(overview?.itemNames ?? {})
+    .map(([id, stat]) => ({ id, stat, item: getItem(id) }))
+    .filter(row => row.item.name.toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => Number(b.stat.pick ?? 0) - Number(a.stat.pick ?? 0))
+  return (
+    <section className="tft-catalog-page">
+      <div className="tft-catalog-toolbar">
+        <label className="tft-catalog-search"><Ico name="search" /><input value={query} onChange={event => onQueryChange(event.target.value)} placeholder="Rechercher un objet" /></label>
+        <span>{overview ? rows.length + ' objets' : 'Statistiques globales MetaTFT'}</span>
+      </div>
+      {loading && <div className="tft-state"><Ico name="refresh" /><h2>Chargement des objets</h2><p>Récupération des statistiques d'objets MetaTFT.</p></div>}
+      {error && <div className="tft-state"><Ico name="alert" /><h2>Objets indisponibles</h2><p>{error}</p></div>}
+      {!loading && !error && rows.length === 0 && <div className="tft-state"><Ico name="info" /><h2>Aucun objet trouvé</h2><p>Modifie la recherche.</p></div>}
+      <div className="tft-catalog-list">
+        {rows.map(({ id, stat, item }) => (
+          <article className="tft-catalog-row" key={id}>
+            <div className="tft-catalog-identity">
+              <div className="tft-catalog-item-avatar">
+                <span>{item.name.slice(0, 1)}</span>
+                {item.image && <img src={item.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+              </div>
+              <div><strong>{item.name}</strong><small>{id}</small></div>
+            </div>
+            <div className="tft-catalog-metrics">
+              <div><span>AVG PLACE</span><strong>{formatAverage(stat.avg)}</strong></div>
+              <div><span>PICK RATE</span><strong>{formatPercent(stat.pick)}</strong></div>
+              <div><span>PARTIES</span><strong>{Number(stat.count ?? 0).toLocaleString('fr-FR')}</strong></div>
+            </div>
+            <div className="tft-catalog-carriers">
+              <span>Champions porteurs</span>
+              <div className="tft-carrier-list">{(stat.units ?? []).slice(0, 5).map(entry => {
+                const champion = getChampion(entry.unit)
+                return <span key={entry.unit} title={champion?.name ?? displayTftId(entry.unit)}>{champion?.image ? <img src={champion.image} alt={champion.name} loading="lazy" /> : (champion?.name ?? displayTftId(entry.unit)).slice(0, 1)}</span>
+              })}</div>
+            </div>
+          </article>
+        ))}
+      </div>
+      <p className="tft-catalog-footnote">Source : MetaTFT · fréquence d'utilisation des objets et champions qui les portent le plus souvent.</p>
+    </section>
+  )
+}
+
+function AugmentsPage({
+  tierList, loading, error, query, onQueryChange,
+}: {
+  tierList: AugmentTierList | null
+  loading: boolean
+  error: string
+  query: string
+  onQueryChange: (value: string) => void
+}) {
+  const groups = tierList?.content?.content?.tierList ?? []
+  return (
+    <section className="tft-catalog-page">
+      <div className="tft-catalog-toolbar">
+        <label className="tft-catalog-search"><Ico name="search" /><input value={query} onChange={event => onQueryChange(event.target.value)} placeholder="Rechercher un augment" /></label>
+        <span>{groups.reduce((sum, group) => sum + group.content.length, 0)} augments classés</span>
+      </div>
+      {loading && <div className="tft-state"><Ico name="refresh" /><h2>Chargement des augments</h2><p>Récupération de la tier list et du catalogue officiel.</p></div>}
+      {error && <div className="tft-state"><Ico name="alert" /><h2>Tier list indisponible</h2><p>{error}</p></div>}
+      {!loading && !error && groups.length === 0 && <div className="tft-state"><Ico name="info" /><h2>Aucune tier list retournée</h2><p>MetaTFT n'a pas fourni de classement public pour ce set.</p></div>}
+      <div className="tft-augment-groups">
+        {groups.map(group => {
+          const entries = group.content.map(entry => getAugment(entry.id))
+            .filter(augment => augment.name.toLowerCase().includes(query.toLowerCase()))
+          return (
+            <section className="tft-augment-tier" key={group.label} style={{ borderTopColor: group.color || undefined }}>
+              <header><strong>{group.label}</strong><span>{entries.length} augments</span></header>
+              <div className="tft-augment-grid">
+                {entries.map(augment => {
+                  const note = tierList?.content?.content?.notes?.[augment.apiName]
+                  const tags = tierList?.content?.content?.tags?.[augment.apiName]
+                  return (
+                    <article className="tft-augment-card" key={augment.apiName}>
+                      <div className="tft-augment-icon">
+                        <span>{augment.name.slice(0, 1)}</span>
+                        {augment.image && <img src={augment.image} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+                      </div>
+                      <div className="tft-augment-body">
+                        <strong>{augment.name}</strong>
+                        {augment.description && <p>{augment.description}</p>}
+                        {note && <small>{note}</small>}
+                        {tags && <span className="tft-augment-tags">{String(tags).split(',').map(tag => tag.trim()).filter(Boolean).join(' · ')}</span>}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })}
+      </div>
+      <p className="tft-catalog-footnote">Tier list éditoriale publique MetaTFT, pas un classement calculé à partir de taux de victoire. Les icônes et descriptions proviennent du catalogue officiel Riot Data Dragon.</p>
+    </section>
+  )
+}
+
+function MatchHistoryPage({
+  profile, loading, error, riotId, onRiotIdChange, region, onRegionChange, onSubmit,
+}: {
+  profile: PublicProfile | null
+  loading: boolean
+  error: string
+  riotId: string
+  onRiotIdChange: (value: string) => void
+  region: string
+  onRegionChange: (value: string) => void
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+}) {
+  const matches = [...(profile?.matches ?? [])].sort((a, b) => b.match_timestamp - a.match_timestamp)
+  return (
+    <section className="tft-catalog-page">
+      <form className="tft-profile-search" onSubmit={onSubmit}>
+        <label><span>Riot ID</span><input value={riotId} onChange={event => onRiotIdChange(event.target.value)} placeholder="Nom#TAG" required /></label>
+        <label><span>Région</span><select value={region} onChange={event => onRegionChange(event.target.value)}><option value="euw1">Europe West</option><option value="eun1">Europe Nordic & East</option><option value="na1">North America</option><option value="kr">Korea</option><option value="br1">Brazil</option><option value="jp1">Japan</option><option value="la1">Latin America North</option><option value="la2">Latin America South</option><option value="oc1">Oceania</option><option value="tr1">Turkey</option><option value="ru">Russia</option></select></label>
+        <button type="submit" disabled={loading}>{loading ? 'Recherche…' : 'Rechercher le profil'}</button>
+      </form>
+      {error && <div className="tft-detail-error">{error}</div>}
+      {loading && <div className="tft-state"><Ico name="refresh" /><h2>Recherche du profil</h2><p>Lecture des parties publiques associées au Riot ID.</p></div>}
+      {profile && !loading && (
+        <>
+          <div className="tft-profile-summary">
+            <div><span>Profil</span><strong>{profile.summoner?.riot_id ?? riotId}</strong></div>
+            <div><span>Rang actuel</span><strong>{profile.ranked?.rating_text ?? 'Non classé'}</strong></div>
+            <div><span>Parties classées</span><strong>{Number(profile.ranked?.num_games ?? matches.length).toLocaleString('fr-FR')}</strong></div>
+            <div><span>Meilleur rang</span><strong>{profile.ranked?.peak_rating ?? '—'}</strong></div>
+          </div>
+          <div className="tft-match-list">
+            {matches.map(match => (
+              <article className="tft-match-card" key={match.riot_match_id}>
+                <div className="tft-match-result">
+                  <strong className={match.placement <= 4 ? 'is-top-four' : 'is-bottom-four'}>#{match.placement}</strong>
+                  <span>{new Date(match.match_timestamp).toLocaleString('fr-FR')}</span>
+                  <small>{match.patch ?? 'Patch inconnu'} · {Math.floor(match.game_duration / 60)} min</small>
+                </div>
+                <div className="tft-match-board">
+                  {(match.summary?.units ?? []).map(unit => {
+                    const champion = getChampion(unit.character_id)
+                    return (
+                      <div className="tft-match-unit" key={unit.character_id}>
+                        <span>{(champion?.name ?? displayTftId(unit.character_id)).slice(0, 1)}</span>
+                        {champion?.image && <img src={champion.image} alt={champion.name} loading="lazy" />}
+                        <small>{unit.tier}★</small>
+                        <div>{(unit.itemNames ?? []).slice(0, 3).map(itemId => {
+                          const item = getItem(itemId)
+                          return item.image ? <img key={itemId} src={item.image} alt={item.name} title={item.name} loading="lazy" /> : null
+                        })}</div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="tft-match-meta">
+                  <span>Niveau {match.summary?.level ?? '—'}</span>
+                  <span>{match.summary?.player_rating ?? 'Rang non fourni'}</span>
+                  <span>{match.riot_match_id}</span>
+                </div>
+                {(match.summary?.augments?.length ?? 0) > 0 && (
+                  <div className="tft-match-augments">
+                    {(match.summary?.augments ?? []).map(id => <span key={id}>{getAugment(id).name}</span>)}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+          <p className="tft-catalog-footnote">Historique public via MetaTFT. Il ne s'agit pas d'une connexion Riot OAuth ; les détails dépendent des données publiques et de la disponibilité du profil.</p>
+        </>
+      )}
+      {!profile && !loading && <div className="tft-state"><Ico name="user-search" /><h2>Consulter un historique</h2><p>Entre un Riot ID pour rechercher les parties publiques du profil.</p></div>}
+    </section>
   )
 }
 

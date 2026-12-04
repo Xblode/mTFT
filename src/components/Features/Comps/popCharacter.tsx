@@ -193,8 +193,11 @@ export function PopCharacter({
   const tiers = stats?.tiers ?? []
   const isCarry = getMainItemHolders(details, roster).has(unit.apiName)
   const builds = getUnitItemBuilds(details, unit.apiName)
-  const recommended = [...builds].sort((a, b) => b.itemPick - a.itemPick || (a.avg ?? 99) - (b.avg ?? 99))[0]
-  const best = [...builds].sort((a, b) => (a.avg ?? 99) - (b.avg ?? 99) || b.itemPick - a.itemPick)[0]
+  const recommendedItems = getDisplayedItems(details, unit.apiName, roster, 'all', 'normal').items.slice(0, 5)
+  const emblemItems = getDisplayedItems(details, unit.apiName, roster, 'all', 'emblem').items.slice(0, 3)
+  const artifactItems = getDisplayedItems(details, unit.apiName, roster, 'all', 'artifact').items.slice(0, 3)
+  const best = [...builds].map(build => ({ ...build, items: build.items.filter(item => itemCategory(item) === 'normal') }))
+    .filter(build => build.items.length).sort((a, b) => (a.avg ?? 99) - (b.avg ?? 99) || b.itemPick - a.itemPick)[0]
   const traits = unit.traitItems?.length
     ? unit.traitItems.map(trait => trait.name)
     : (unit.traits ?? []).map(readableTrait)
@@ -260,24 +263,33 @@ export function PopCharacter({
             </section>
           )}
 
-          {recommended && (
+          {recommendedItems.length > 0 && (
             <section className="pop-character-build">
-              <div className="pop-character-section-title">
-                <span>Objets recommandés</span>
-                {recommended.avg != null && <small>AVG {recommended.avg.toFixed(2)}</small>}
-              </div>
+              <div className="pop-character-section-title"><span>Objets recommandés</span></div>
               <div className="pop-character-items">
-                {recommended.items.slice(0, 3).map(item => (
-                  <span className="pop-character-item" key={item.apiName} title={item.name}>
+                {recommendedItems.map(item => (
+                  <span className="pop-character-item is-icon-only" key={item.apiName} title={item.name}>
                     {item.image && <img src={item.image} alt="" />}
-                    <small>{item.name}</small>
                   </span>
                 ))}
               </div>
             </section>
           )}
 
-          {best && best !== recommended && (
+          {emblemItems.length > 0 && (
+            <section className="pop-character-build">
+              <div className="pop-character-section-title"><span>Emblèmes</span></div>
+              <div className="pop-character-items">
+                {emblemItems.map(item => (
+                  <span className="pop-character-item is-icon-only" key={item.apiName} title={item.name}>
+                    {item.image && <img src={item.image} alt="" />}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {best && (
             <section className="pop-character-build">
               <div className="pop-character-section-title">
                 <span>Meilleur placement</span>
@@ -288,6 +300,19 @@ export function PopCharacter({
                   <span className="pop-character-item" key={item.apiName} title={item.name}>
                     {item.image && <img src={item.image} alt="" />}
                     <small>{item.name}</small>
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {artifactItems.length > 0 && (
+            <section className="pop-character-build">
+              <div className="pop-character-section-title"><span>Artéfacts</span></div>
+              <div className="pop-character-items">
+                {artifactItems.map(item => (
+                  <span className="pop-character-item is-icon-only" key={item.apiName} title={item.name}>
+                    {item.image && <img src={item.image} alt="" />}
                   </span>
                 ))}
               </div>

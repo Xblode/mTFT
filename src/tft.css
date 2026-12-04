@@ -653,27 +653,25 @@
 }
 
 /* Compact early-game drop selector in the compositions header. */
-.tft-start-picker{display:flex;align-items:center;gap:8px;min-width:0;margin-top:9px}
+.tft-start-picker{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;margin-top:9px;flex-wrap:wrap}
 .tft-start-picker-label{flex:none;color:var(--t2);font-size:10px;font-weight:600;white-space:nowrap}
-.tft-start-picker-groups{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:thin}
-.tft-start-picker-group{display:flex;align-items:center;gap:3px;flex:none}
+.tft-start-picker-groups{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;flex-wrap:wrap;overflow:visible}
+.tft-start-picker-group{display:flex;align-items:center;gap:4px;flex:none;flex-wrap:wrap}
 .tft-start-picker-cost{margin-right:2px;color:var(--t3);font-size:9px;white-space:nowrap}
-.tft-start-champion{position:relative;display:grid;place-items:center;flex:none;width:27px;height:27px;padding:0;overflow:hidden;border:1px solid var(--line2);border-radius:4px;background:var(--bg-panel);color:var(--t2);cursor:pointer;opacity:.78;transition:opacity .12s,border-color .12s,transform .12s}
-.tft-start-champion:hover{opacity:1;transform:translateY(-1px)}
+.tft-start-champion{position:relative;display:grid;place-items:center;flex:none;width:35px;height:35px;padding:0;overflow:hidden;border:1px solid var(--line2);border-radius:4px;background:var(--bg-panel);color:var(--t2);cursor:pointer;opacity:.9;filter:brightness(1);transition:opacity .12s,filter .12s,border-color .12s,transform .12s}
+.tft-start-champion:hover{opacity:1;filter:brightness(1);transform:translateY(-1px)}
 .tft-start-champion img{width:100%;height:100%;object-fit:cover}
 .tft-start-champion.cost-1{border:2px solid #b8bdc6}
 .tft-start-champion.cost-2{border:2px solid #46b879}
 .tft-start-champion.cost-3{border:2px solid #438ee8}
-.tft-start-champion.is-selected{opacity:1;box-shadow:0 0 0 2px var(--sel-bg),0 0 0 3px var(--sel-line)}
-.tft-start-picker-count{flex:none;color:var(--t2);font-size:9px;white-space:nowrap}
-.tft-start-picker-clear{flex:none;padding:3px 6px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--t2);font-size:9px;cursor:pointer}
-.tft-start-picker-clear:hover{border-color:var(--sel-line);color:var(--t1)}
+.tft-start-champion.is-selected{opacity:1;filter:brightness(1);box-shadow:0 0 0 2px var(--sel-bg),0 0 0 3px var(--sel-line)}
+.tft-start-champion.is-dimmed{opacity:.42;filter:brightness(.45) saturate(.55)}
+.tft-start-champion.is-dimmed:hover{opacity:.72;filter:brightness(.72) saturate(.75)}
 @media(max-width:900px){
-  .tft-start-picker{flex-wrap:wrap}
-  .tft-start-picker-groups{order:2;width:100%}
+  .tft-start-picker{align-items:flex-start}
+  .tft-start-picker-groups{width:100%}
 }
-
-
+ 
 /* Hexagonal champion positioning board in composition details. */
 .tft-positioning-section{min-width:0;overflow:hidden}
 .tft-positioning-scroll{overflow-x:auto;padding:2px 4px 8px;scrollbar-width:thin}

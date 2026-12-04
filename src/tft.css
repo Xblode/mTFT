@@ -634,3 +634,20 @@
  .tft-builder-result{align-items:flex-start;flex-direction:column;gap:9px}
  .tft-builder-result-units{justify-content:flex-start}
 }
+
+/* Scrollable content areas for the secondary TFT pages. */
+.sheet > .tft-catalog-page,
+.sheet > .tft-team-builder{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  scrollbar-gutter:stable;
+}
+.sheet > .tft-catalog-page{
+  padding:0 24px 24px;
+}
+@media(max-width:760px){
+  .sheet > .tft-catalog-page{padding:0 12px 20px}
+}

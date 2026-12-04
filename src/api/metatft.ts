@@ -13,7 +13,7 @@ export type AugmentTierList = { content?: { content?: { tierList?: AugmentTierGr
 export type PublicProfileMatch = { placement: number; riot_match_id: string; match_timestamp: number; queue_id: number; tft_set: string; patch?: string; game_duration: number; summary?: { level?: number; units?: { character_id: string; tier: number; itemNames: string[] }[]; augments?: string[]; traits?: string[]; player_rating?: string } }
 export type PublicProfile = { summoner?: { riot_id?: string; summoner_region?: string; is_profile_hidden?: boolean }; ranked?: { num_games?: number; rating_text?: string; peak_rating?: string }; matches?: PublicProfileMatch[] }
 export type CompUnit = Champion
-export type Comp = { id: string; clusterId: string; name: string; units: CompUnit[]; traits: string[]; traitItems: Trait[]; avgPlacement: number; topFour?: number; winRate?: number; games: number; pickRate: number; itemNames: string[] }
+export type Comp = { id: string; clusterId: string; name: string; tier?: string; units: CompUnit[]; traits: string[]; traitItems: Trait[]; avgPlacement: number; topFour?: number; winRate?: number; games: number; pickRate: number; itemNames: string[] }
 export type UnitStat = { unit: string; tiers: { tier: number; avg: number; count: number; pcnt: number }[]; num_items: { num_items: number; avg: number; count: number; pcnt: number }[]; avg: number; count: number; pcnt: number }
 export type UnitItemStat = { units: string; avg: number; item_pick: number }
 export type ItemBuildStat = { itemNames: string; units: UnitItemStat[] }
@@ -400,6 +400,7 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
       id,
       clusterId,
       name: compName || 'Composition',
+      tier: String(cluster?.tier ?? cluster?.grade ?? cluster?.rank ?? cluster?.comp_tier ?? cluster?.compTier ?? '').trim().toUpperCase().match(/^[SABCD]$/)?.[0],
       units,
       traits: traitItems.map(trait => trait.name),
       traitItems,
@@ -448,7 +449,15 @@ export function fetchCompDetails(compId: string, clusterId: string): Promise<Com
 
 export function getChampion(apiName: string): Champion | undefined {
   const normalized = normalizeTftId(apiName)
-  return championCatalog.get(apiName) ?? championCatalog.get(normalized)
+  const direct = championCatalog.get(apiName) ?? championCatalog.get(normalized)
+  if (direct) return direct
+  const aliases: Record<string, string> = { seraphine: 'Seraphine', ahri: 'Ahri', akali: 'Akali' }
+  const found = [...new Set(championCatalog.values())].find(champion =>
+    normalizeTftId(champion.name) === normalized || normalizeTftId(champion.apiName) === normalized,
+  )
+  if (!found) return undefined
+  const canonicalName = aliases[normalized]
+  return canonicalName && found.name !== canonicalName ? { ...found, name: canonicalName } : found
 }
 
 let augmentCatalog: Map<string, Augment> = new Map()

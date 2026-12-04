@@ -34,6 +34,7 @@ const CACHE_TTL = {
   augmentTierList: 30 * 60 * 1_000,
   compAugments: 10 * 60 * 1_000,
   compDetails: 10 * 60 * 1_000,
+  comps: 2 * 60 * 1_000,
 };
 
 const recordSchema = z.record(z.string(), z.unknown());
@@ -145,7 +146,34 @@ let activeChampionApiKeys = new Set<string>()
 export type CatalogSource = 'communitydragon' | 'local'
 export type CompFilters = { queue: string; patch: string; days: string; rank: string; permitFilterAdjustment: boolean; catalogue: CatalogSource }
 
-export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', patch: 'current', days: '3', rank: 'PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER', permitFilterAdjustment: true, catalogue: 'communitydragon' }): Promise<{ comps: Comp[]; patch: string; setName: string; setKey: string }> {
+const DEFAULT_COMP_FILTERS: CompFilters = {
+  queue: '1100',
+  patch: 'current',
+  days: '3',
+  rank: 'PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER',
+  permitFilterAdjustment: true,
+  catalogue: 'communitydragon',
+};
+
+export function fetchCurrentComps(
+  filters: CompFilters = DEFAULT_COMP_FILTERS,
+): Promise<{ comps: Comp[]; patch: string; setName: string; setKey: string }> {
+  return fetchApiQuery(
+    [
+      'comps',
+      filters.queue,
+      filters.patch,
+      filters.days,
+      filters.rank,
+      filters.permitFilterAdjustment,
+      filters.catalogue,
+    ],
+    () => loadCurrentComps(filters),
+    CACHE_TTL.comps,
+  );
+}
+
+async function loadCurrentComps(filters: CompFilters = DEFAULT_COMP_FILTERS): Promise<{ comps: Comp[]; patch: string; setName: string; setKey: string }> {
   // Les données MetaTFT sont prioritaires : CommunityDragon ne doit jamais
   // empêcher l'affichage des compositions.
   const params = new URLSearchParams({

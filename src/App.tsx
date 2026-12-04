@@ -772,7 +772,7 @@ function App() {
             </select>
             <Button variant="ghost" title="Actualiser les données" onClick={() => { setDetails({}); setRefreshKey(v => v + 1) }} disabled={state === 'loading'}><Ico name="refresh" /></Button>
           </div>
-        </div>}
+        </div>
       </section>
 
       <div className="tft-list-head">

@@ -40,9 +40,10 @@ function asNumber(value: unknown): number | undefined {
 let itemCatalog: Map<string, Item> = new Map()
 const compDetailsRequests = new Map<string, Promise<CompDetails>>()
 
-export type CompFilters = { queue: string; patch: string; days: string; rank: string; permitFilterAdjustment: boolean }
+export type CatalogSource = 'communitydragon' | 'local'
+export type CompFilters = { queue: string; patch: string; days: string; rank: string; permitFilterAdjustment: boolean; catalogue: CatalogSource }
 
-export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', patch: 'current', days: '3', rank: 'GOLD,PLATINUM,EMERALD', permitFilterAdjustment: true }): Promise<{ comps: Comp[]; patch: string; setName: string }> {
+export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', patch: 'current', days: '3', rank: 'GOLD,PLATINUM,EMERALD', permitFilterAdjustment: true, catalogue: 'communitydragon' }): Promise<{ comps: Comp[]; patch: string; setName: string }> {
   // Les données MetaTFT sont prioritaires : CommunityDragon ne doit jamais
   // empêcher l'affichage des compositions.
   const params = new URLSearchParams({
@@ -57,16 +58,21 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     getJson<any>(`${API}/comps_stats?${params.toString()}`),
   ])
   let gameData: any = {}
-  try {
-    gameData = await getJson<any>(CDRAGON)
-  } catch (error) {
-    console.warn('[mTFT] Catalogue CommunityDragon ignoré pour ce test :', error)
+  if (filters.catalogue === 'communitydragon') {
+    try {
+      gameData = await getJson<any>(CDRAGON)
+    } catch (error) {
+      console.warn('[mTFT] Catalogue CommunityDragon indisponible :', error)
+    }
   }
   let localCatalog: any = {}
   try {
     localCatalog = await getJson<any>('/assets/catalog.json')
   } catch {
     // Le catalogue local est créé par npm run assets:sync.
+  }
+  if (filters.catalogue === 'local' && !Object.keys(localCatalog?.champions ?? {}).length) {
+    throw new Error('Le catalogue local est indisponible. Lance npm run assets:sync pour le générer.')
   }
   const setKey = String(meta?.tft_set ?? meta?.results?.data?.tft_set ?? 'TFTSet19')
   const metaData = meta?.results?.data

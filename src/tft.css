@@ -210,3 +210,70 @@
 .tft-settings-panel{justify-content:flex-end;color:var(--t3);font-size:var(--fs-xs)}
 @media(max-width:1050px){.tft-comps-settings{flex-wrap:wrap}.tft-situational-wrap{margin-right:auto}.tft-search{max-width:none;flex-basis:100%;order:5}.tft-patreon-button{order:6}.tft-toolbar-actions{order:7;margin-left:auto}}
 @media(max-width:760px){.tft-stats-filters{flex-wrap:wrap}.tft-filter-select{flex:1 1 calc(50% - 40px)}.tft-filter-select select{width:100%}.tft-filter-status{margin-left:0}.tft-comps-settings{gap:7px}.tft-sort-control{order:2}.tft-sort-direction{order:3}.tft-search{order:4;flex-basis:100%;max-width:none}.tft-patreon-button{order:5}.tft-toolbar-actions{order:6}.tft-extra-filters{align-items:flex-start;flex-direction:column}.tft-extra-filters label{width:100%;justify-content:space-between}}
+
+
+/* Requested mTFT toolbar surface and sidebar edge alignment. */
+.tft-config-toolbar{
+  border-left:0;
+  border-top-left-radius:0;
+  border-bottom-left-radius:0;
+  background:#232220;
+}
+.tft-config-toolbar .tft-stats-filters,
+.tft-config-toolbar .tft-comps-settings,
+.tft-config-toolbar .tft-extra-filters,
+.tft-config-toolbar .tft-filter-select select,
+.tft-config-toolbar .tft-sort-control select,
+.tft-config-toolbar .tft-extra-filters select,
+.tft-config-toolbar .tft-filter-add,
+.tft-config-toolbar .tft-situational,
+.tft-config-toolbar .tft-search,
+.tft-config-toolbar .tft-toolbar-select{
+  background:#232220;
+}
+.tft-config-toolbar .tft-filter-add:hover,
+.tft-config-toolbar .tft-icon-button:hover,
+.tft-config-toolbar .tft-situational:hover,
+.tft-config-toolbar .tft-sort-direction button:hover{
+  background:#2b2a28;
+}
+.tft-config-toolbar .tft-situational.is-active,
+.tft-config-toolbar .tft-sort-direction button.is-active{
+  background:#232220;
+}
+.tft-config-toolbar select option{
+  background:#232220;
+  color:var(--t1);
+}
+.tft-toolbar-select{
+  min-width:126px;
+  max-width:190px;
+  height:32px;
+  cursor:pointer;
+}
+.side{position:relative}
+.side > .side-resize{
+  position:absolute;
+  top:0;
+  right:-1px;
+  bottom:0;
+  z-index:65;
+  width:1px;
+  flex:none;
+  background:transparent;
+  cursor:col-resize;
+}
+.side > .side-resize::before{
+  left:-4px;
+  right:-4px;
+  pointer-events:auto;
+}
+.side > .side-resize::after,
+.side > .side-resize:hover::after,
+.side > .side-resize:active::after{
+  display:none;
+  background:transparent;
+}
+@media(max-width:1050px){
+  .tft-toolbar-select{flex:1 1 100%;max-width:none;order:8}
+}

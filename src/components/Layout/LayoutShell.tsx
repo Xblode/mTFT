@@ -183,18 +183,19 @@ export function LayoutShell({
       className={`shell-root ${columnMode ? "utility-column" : ""} ${floatRight ? "float-right" : ""} ${floatRight ? "" : "no-right"} ${running ? "running" : ""}`}
       style={shellStyle}
     >
-      {sidebar}
-
-      <div
-        className="col-resize"
-        role="separator"
-        aria-orientation="vertical"
-        aria-valuemin={COLUMN_WIDTH_MIN}
-        aria-valuemax={sideCeiling}
-        aria-valuenow={shownSide}
-        aria-label="Redimensionner la barre latérale"
-        onPointerDown={onResizeDown("side")}
-      />
+      <aside className="side">
+        {sidebar}
+        <div
+          className="col-resize side-resize"
+          role="separator"
+          aria-orientation="vertical"
+          aria-valuemin={COLUMN_WIDTH_MIN}
+          aria-valuemax={sideCeiling}
+          aria-valuenow={shownSide}
+          aria-label="Redimensionner la barre latérale"
+          onPointerDown={onResizeDown("side")}
+        />
+      </aside>
 
       <div className="shell-col">
         <Titlebar

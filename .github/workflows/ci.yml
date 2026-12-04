@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   sync-assets:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.modified, 'scripts/sync-assets.mjs') || contains(github.event.head_commit.added, 'scripts/sync-assets.mjs') || contains(github.event.head_commit.modified, 'package.json'))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'assets') || contains(github.event.head_commit.message, 'deps') || contains(github.event.head_commit.message, 'package'))
     runs-on: ubuntu-latest
     permissions:
       contents: write

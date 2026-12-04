@@ -1,4 +1,4 @@
-export type Champion = { apiName: string; name: string; cost?: number; image?: string; traits: string[]; description?: string }
+export type Champion = { apiName: string; name: string; cost?: number; image?: string; traits: string[]; traitItems?: Trait[]; description?: string; abilityName?: string; abilityDescription?: string; abilityImage?: string; baseStats?: { health?: number; attackDamage?: number; armor?: number; magicResist?: number; attackSpeed?: number; range?: number; mana?: number } }
 export type Trait = { apiName: string; name: string; image?: string }
 export type Item = { apiName: string; name: string; image?: string; description?: string }
 export type CompUnit = Champion
@@ -98,7 +98,7 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
 
   // Les identifiants MetaTFT et CommunityDragon ne sont pas toujours strictement identiques.
   // On crée des alias normalisés pour ne pas afficher les IDs bruts dans l'interface.
-  const catalogSets = setData ? [setData] : setEntries
+  const catalogSets = setData ? [setData, ...setEntries.filter((entry: any) => entry !== setData)] : setEntries
   const normalizeGameKey = (value: unknown) => String(value ?? '')
     .toLowerCase()
     .replace(/^da_/, '')
@@ -131,7 +131,19 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
       cost: asNumber(champion.cost),
       image: iconUrl(champion.squareIcon ?? champion.icon),
       traits: Array.isArray(champion.traits) ? champion.traits.map((trait: any) => String(trait)) : [],
-      description: champion.role ?? champion.name,
+      description: String(champion.ability?.desc ?? champion.ability?.description ?? champion.role ?? ''),
+      abilityName: String(champion.ability?.name ?? ''),
+      abilityDescription: String(champion.ability?.desc ?? champion.ability?.description ?? ''),
+      abilityImage: iconUrl(champion.ability?.icon),
+      baseStats: {
+        health: asNumber(champion.stats?.hp ?? champion.stats?.health),
+        attackDamage: asNumber(champion.stats?.damage ?? champion.stats?.attackDamage),
+        armor: asNumber(champion.stats?.armor),
+        magicResist: asNumber(champion.stats?.magicResist ?? champion.stats?.mr),
+        attackSpeed: asNumber(champion.stats?.attackSpeed),
+        range: asNumber(champion.stats?.range),
+        mana: asNumber(champion.mana ?? champion.stats?.mana),
+      },
     }
     addChampion(champion.apiName, resolved)
     addChampion(champion.name, resolved)
@@ -176,6 +188,12 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     }
     addTrait(apiName, resolved)
     addTrait(trait.name, resolved)
+  }
+
+  for (const champion of new Set(championMap.values())) {
+    champion.traitItems = champion.traits
+      .map(id => traitCatalog.get(id) ?? traitCatalog.get(normalizeGameKey(id)))
+      .filter((trait): trait is Trait => trait !== undefined)
   }
 
   itemCatalog = new Map<string, Item>()
@@ -231,22 +249,56 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
       traitCatalog.get(id) ?? traitCatalog.get(normalizeGameKey(id)) ?? { apiName: id, name: readableId(id) || id }
     )
     const rawCompName = String(cluster?.name_string ?? '').trim()
+    const compactNameKey = (value: unknown) => String(value ?? '')
+      .toLowerCase()
+      .replace(/^da_/, '')
+      .replace(/^tft(?:set)?\d*_?/, '')
+      .replace(/\d+/g, '')
+      .replace(/[^a-z]/g, '')
+    const championNames = [...new Map([...championMap.values()].map(champion => [champion.apiName, champion])).values()]
+      .sort((a, b) => compactNameKey(b.name).length - compactNameKey(a.name).length)
+    const traitNames = [...new Map([...traitCatalog.values()].map(trait => [trait.apiName, trait])).values()]
+      .sort((a, b) => compactNameKey(b.name).length - compactNameKey(a.name).length)
+    const resolveCompNamePart = (token: string) => {
+      const key = compactNameKey(token)
+      if (!key) return ''
+      const exactChampion = championNames.find(champion => compactNameKey(champion.name) === key)
+      if (exactChampion) return exactChampion.name
+      const exactTrait = traitNames.find(trait => compactNameKey(trait.name) === key)
+      if (exactTrait) return exactTrait.name
+
+      for (const champion of championNames) {
+        const championKey = compactNameKey(champion.name)
+        if (!championKey || !key.startsWith(championKey)) continue
+        const remainder = key.slice(championKey.length)
+        const trait = traitNames.find(entry => {
+          const traitKey = compactNameKey(entry.name)
+          return traitKey && remainder.endsWith(traitKey)
+        })
+        if (trait) return champion.name + ' ' + trait.name
+      }
+      for (const trait of traitNames) {
+        const traitKey = compactNameKey(trait.name)
+        if (!traitKey || !key.startsWith(traitKey)) continue
+        const remainder = key.slice(traitKey.length)
+        const champion = championNames.find(entry => {
+          const championKey = compactNameKey(entry.name)
+          return championKey && remainder.endsWith(championKey)
+        })
+        if (champion) return champion.name + ' ' + trait.name
+      }
+
+      return token
+        .replace(/^DA_/i, '')
+        .replace(/^TFT(?:Set)?\d*_?/i, '')
+        .replace(/\d+/g, ' ')
+        .replace(/[_-]+/g, ' ')
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/\s+/g, ' ')
+        .trim()
+    }
     const compName = rawCompName
-      ? rawCompName.split(',').map((token: string) => {
-        const id = token.trim()
-        const normalized = normalizeGameKey(id)
-        const trait = traitCatalog.get(id) ?? traitCatalog.get(normalized)
-        const champion = championMap.get(id) ?? championMap.get(normalized)
-        if (trait?.name) return trait.name
-        if (champion?.name) return champion.name
-        return id
-          .replace(/^DA_/i, '')
-          .replace(/\d+(?=_|$)/g, '')
-          .replace(/[_-]+/g, ' ')
-          .replace(/([a-z])([A-Z])/g, '$1 $2')
-          .replace(/\s+/g, ' ')
-          .trim()
-      }).filter(Boolean).join(' · ')
+      ? [...new Set(rawCompName.split(/[,;|+]/).map((token: string) => resolveCompNamePart(token.trim())).filter(Boolean))].join(' · ')
       : units.slice(0, 3).map(unit => unit.name).join(' · ')
     return [{
       id,

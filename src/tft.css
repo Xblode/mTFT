@@ -325,3 +325,52 @@
 
 .tft-option-row-missing{min-height:72px}
 .tft-option-missing-label{color:var(--t3);font-size:var(--fs-xs)}
+
+
+/* MetaTFT-style champion hover card. Rendered in a portal so list overflow never clips it. */
+.pop-character-trigger{display:inline-flex;min-width:0;cursor:help;outline:none}
+.pop-character-trigger:focus-visible .tft-champion-portrait-frame{outline:2px solid var(--sel-line);outline-offset:2px}
+.pop-character{
+  position:fixed;z-index:10000;width:320px;max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);
+  overflow:auto;padding:12px;background:#1b1b1b;border:1px solid #424242;border-radius:6px;
+  color:#e7e7e7;box-shadow:0 12px 34px #000000a6;font-family:inherit;font-size:12px;line-height:1.4;
+  pointer-events:none;transition:opacity 80ms ease;
+}
+.pop-character-header{display:flex;align-items:flex-start;gap:12px;padding-bottom:11px;border-bottom:1px solid #383838}
+.pop-character-portrait{position:relative;display:grid;place-items:center;width:76px;height:76px;flex:none;overflow:hidden;border:2px solid #777;border-radius:4px;background:#292929;color:#ddd;font-size:24px;font-weight:700}
+.pop-character-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pop-character.cost-1 .pop-character-portrait{border-color:#a5a5a5}
+.pop-character.cost-2 .pop-character-portrait{border-color:#39a86a}
+.pop-character.cost-3 .pop-character-portrait{border-color:#2786d6}
+.pop-character.cost-4 .pop-character-portrait{border-color:#bd58c7}
+.pop-character.cost-5 .pop-character-portrait{border-color:#d6a53f}
+.pop-character.cost-6 .pop-character-portrait,.pop-character.cost-7 .pop-character-portrait{border-color:#efdf9b;box-shadow:0 0 8px #d6ae4b55}
+.pop-character-heading{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding-top:1px}
+.pop-character-heading>strong{color:#f4f4f4;font-size:15px;line-height:1.25;font-weight:700}
+.pop-character-cost{color:#b4b4b4;font-size:11px}
+.pop-character-traits{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.pop-character-traits span{padding:2px 6px;border:1px solid #3b3b3b;border-radius:3px;background:#252525;color:#c5c5c5;font-size:10px}
+.pop-character-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px 0;border-bottom:1px solid #383838}
+.pop-character-stats>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pop-character-stats span{color:#898989;font-size:9px;font-weight:600;letter-spacing:.04em}
+.pop-character-stats strong{color:#e8e8e8;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.pop-character-stars,.pop-character-build,.pop-character-ability{padding-top:10px}
+.pop-character-section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;color:#b9b9b9;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.035em}
+.pop-character-section-title small{color:#a7d879;font-size:10px;font-weight:600}
+.pop-character-stars>div{display:flex;gap:14px}
+.pop-character-stars>div>span{display:flex;align-items:center;gap:5px;color:#a7a7a7;font-size:10px}
+.pop-character-stars b{color:#e8c85b;font-size:11px}
+.pop-character-stars strong{color:#ddd;font-size:11px;font-weight:600}
+.pop-character-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pop-character-item{display:flex;align-items:center;gap:7px;min-width:0;padding:5px;border:1px solid #393939;border-radius:4px;background:#242424}
+.pop-character-item img{width:30px;height:30px;flex:none;object-fit:cover;border:1px solid #484848;border-radius:3px;background:#111}
+.pop-character-item small{overflow:hidden;color:#dedede;font-size:10px;line-height:1.25;text-overflow:ellipsis}
+.pop-character-ability{margin-top:10px;padding-top:10px;border-top:1px solid #383838}
+.pop-character-ability .pop-character-section-title{margin-bottom:4px;color:#ededed;text-transform:none;font-size:11px}
+.pop-character-ability p{margin:0;color:#b3b3b3;font-size:11px;line-height:1.5}
+.pop-character-loading{padding-top:10px;color:#858585;font-size:10px}
+@media(max-width:480px){.pop-character{width:290px}.pop-character-items{gap:4px}.pop-character-item{padding:4px}.pop-character-item img{width:26px;height:26px}}
+
+.tft-config-toolbar .tft-filter-select select{max-width:100%}
+.tft-champion-items{gap:0}
+.tft-champion-item{display:grid;place-items:center}

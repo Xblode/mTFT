@@ -77,7 +77,33 @@ const directories = ['champions', 'traits', 'items']
 for (const directory of directories) await mkdir(path.join(OUT, directory), { recursive: true })
 
 const champions = {}
-const championRows = (setData.champions ?? []).filter(champ => champ?.apiName && champ?.name)
+const referencedIds = [...new Set(Object.values(meta?.results?.data?.cluster_details ?? {})
+  .flatMap(cluster => String(cluster?.units_string ?? '').split(',').map(value => value.trim()).filter(Boolean)))]
+const normalizeUnitKey = value => String(value ?? '')
+  .toLowerCase()
+  .replace(/^da_/, '')
+  .replace(/^tft(?:set)?\d*_?/, '')
+  .replace(/\d+/g, '')
+  .replace(/[^a-z]/g, '')
+const allChampionRows = sets.flatMap(set => (set.champions ?? [])
+  .filter(champ => champ?.apiName && champ?.name)
+  .map(champ => ({
+    champ,
+    setNumber: String(set.number ?? String(set.mutator ?? '').match(/\d+/)?.[0] ?? setNumber ?? ''),
+  })))
+const currentRows = (setData.champions ?? [])
+  .filter(champ => champ?.apiName && champ?.name)
+  .map(champ => ({ champ, setNumber: String(setData.number ?? setNumber ?? '') }))
+const referencedRows = referencedIds.map(id => {
+  const candidates = [
+    ...currentRows,
+    ...allChampionRows.filter(row => row.setNumber !== String(setData.number ?? setNumber ?? '')),
+  ]
+  return candidates.find(row => row.champ.apiName === id) ??
+    candidates.find(row => normalizeUnitKey(row.champ.apiName) === normalizeUnitKey(id)) ??
+    candidates.find(row => normalizeUnitKey(row.champ.name) === normalizeUnitKey(id))
+}).filter(Boolean)
+const championRows = [...new Map([...currentRows, ...referencedRows].map(row => [row.champ.apiName, row])).values()]
 let missingChampions = 0
 const missingChampionNames = []
 const otherSetIcons = new Map()
@@ -87,11 +113,12 @@ for (const set of sets) {
     if (key && !otherSetIcons.has(key)) otherSetIcons.set(key, [normaliseImageUrl(champ.squareIcon), normaliseImageUrl(champ.icon)])
   }
 }
-await mapLimit(championRows, 10, async champ => {
+await mapLimit(championRows, 10, async row => {
+  const champ = row.champ
   const key = safe(champ.apiName)
   const target = path.join(OUT, 'champions', key)
-  // MetaTFT's own champion artwork is preferred; CDragon square portraits are the fallback.
-  const metaTftImage = `https://cdn.metatft.com/file/metatft/championsplashes/tft${setNumber ?? ''}_${slug(champ.name)}.png`
+  // Match MetaTFT artwork to the champion's actual set; then use CommunityDragon as fallback.
+  const metaTftImage = 'https://cdn.metatft.com/file/metatft/championsplashes/tft' + (row.setNumber || setNumber || '') + '_' + slug(champ.name) + '.png'
   const image = await downloadImage([
     metaTftImage,
     normaliseImageUrl(champ.squareIcon),

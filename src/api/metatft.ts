@@ -1,15 +1,29 @@
 export type Champion = { apiName: string; name: string; cost?: number; image?: string; traits: string[]; traitItems?: Trait[]; description?: string; abilityName?: string; abilityDescription?: string; abilityImage?: string; baseStats?: { health?: number; attackDamage?: number; armor?: number; magicResist?: number; attackSpeed?: number; range?: number; mana?: number } }
 export type Trait = { apiName: string; name: string; image?: string }
 export type Item = { apiName: string; name: string; image?: string; description?: string }
+export type Augment = { apiName: string; name: string; image?: string; description?: string }
+export type GlobalUnitStat = { unit: string; count: number; place: number; avg: number; pick: number; items: { itemName: string }[] }
+export type GlobalItemStat = { itemName: string; count: number; place: number; avg: number; pick: number; units: { unit: string }[] }
+export type GlobalTftOverview = { units: Record<string, GlobalUnitStat>; itemNames: Record<string, GlobalItemStat>; updated?: number; tft_set?: string }
+export type AugmentTierGroup = { label: string; color?: string; content: { id: string; type: string }[] }
+export type AugmentTierList = { content?: { content?: { tierList?: AugmentTierGroup[]; notes?: Record<string, string>; tags?: Record<string, string> }; author?: { gameName?: string; tagLine?: string } }; tft_set?: string; updated?: number }
+export type PublicProfileMatch = { placement: number; riot_match_id: string; match_timestamp: number; queue_id: number; tft_set: string; patch?: string; game_duration: number; summary?: { level?: number; units?: { character_id: string; tier: number; itemNames: string[] }[]; augments?: string[]; traits?: string[]; player_rating?: string } }
+export type PublicProfile = { summoner?: { riot_id?: string; summoner_region?: string; is_profile_hidden?: boolean }; ranked?: { num_games?: number; rating_text?: string; peak_rating?: string }; matches?: PublicProfileMatch[] }
 export type CompUnit = Champion
 export type Comp = { id: string; clusterId: string; name: string; units: CompUnit[]; traits: string[]; traitItems: Trait[]; avgPlacement: number; topFour?: number; winRate?: number; games: number; pickRate: number; itemNames: string[] }
 export type UnitStat = { unit: string; tiers: { tier: number; avg: number; count: number; pcnt: number }[]; num_items: { num_items: number; avg: number; count: number; pcnt: number }[]; avg: number; count: number; pcnt: number }
 export type UnitItemStat = { units: string; avg: number; item_pick: number }
 export type ItemBuildStat = { itemNames: string; units: UnitItemStat[] }
-export type CompDetails = { unit_stats: UnitStat[]; itemNames: ItemBuildStat[]; first_carousel?: any[]; positioning?: any; [key: string]: any }
+export type CompDetails = { unit_stats: UnitStat[]; itemNames: ItemBuildStat[]; first_carousel?: any[]; positioning?: any; options?: Record<string, any[]>; early_options?: Record<string, any[]>; [key: string]: any }
 
 const API = 'https://api-hc.metatft.com/tft-comps-api'
+const STAT_API = 'https://api-hc.metatft.com/tft-stat-api'
+const META_PUBLIC_API = 'https://api.metatft.com'
 const CDRAGON = 'https://raw.communitydragon.org/latest/cdragon/tft/en_us.json'
+const DDRAGON = 'https://ddragon.leagueoflegends.com/cdn'
+let riotCatalogRequest: Promise<{ version: string; champions: Champion[]; items: Item[]; traits: Trait[]; augments: Augment[] }> | null = null
+let globalOverviewRequest: Promise<GlobalTftOverview> | null = null
+let augmentTierListRequest: Promise<AugmentTierList> | null = null
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { headers: { Accept: 'application/json, text/plain, */*' } })
@@ -31,6 +45,56 @@ function iconUrl(path?: string): string | undefined {
 }
 function splitList(value: unknown): string[] {
   return typeof value === 'string' ? value.split(',').map(v => v.trim()).filter(Boolean) : []
+}
+function normalizeTftId(value: unknown): string {
+  return String(value ?? '').toLowerCase().replace(/^da_/, '').replace(/^tft(?:set)?\d*_?/, '').replace(/\d+/g, '').replace(/[^a-z0-9]/g, '')
+}
+function ddragonImage(version: string, image: any, preferFull = false): string | undefined {
+  if (!image?.group) return undefined
+  const file = (preferFull ? image.full : image.icon) || image.full || image.icon
+  return file ? `${DDRAGON}/${version}/img/${image.group}/${encodeURIComponent(file)}` : undefined
+}
+
+export async function fetchTftCatalog() {
+  if (!riotCatalogRequest) {
+    riotCatalogRequest = (async () => {
+      const versions = await getJson<string[]>('https://ddragon.leagueoflegends.com/api/versions.json')
+      const version = versions[0]
+      if (!version) throw new Error('Version Data Dragon indisponible.')
+      const [championsData, itemsData, traitsData, augmentsData] = await Promise.all([
+        getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-champion.json`),
+        getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-item.json`),
+        getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-trait.json`),
+        getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-augments.json`),
+      ])
+      const champions: Champion[] = Object.values(championsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), cost: asNumber(entry.cost), image: ddragonImage(version, entry.image), traits: [] }))
+      const items: Item[] = Object.values(itemsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), image: ddragonImage(version, entry.image, true) }))
+      const traits: Trait[] = Object.values(traitsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), image: ddragonImage(version, entry.image, true) }))
+      const augments: Augment[] = Object.values(augmentsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), description: String(entry.description ?? ''), image: ddragonImage(version, entry.image, true) }))
+      return { version, champions, items, traits, augments }
+    })().catch(error => { riotCatalogRequest = null; throw error })
+  }
+  return riotCatalogRequest
+}
+
+export async function fetchGlobalTftOverview(): Promise<GlobalTftOverview> {
+  if (!globalOverviewRequest) globalOverviewRequest = getJson<GlobalTftOverview>(`${API}/unit_items_processed`).catch(error => { globalOverviewRequest = null; throw error })
+  return globalOverviewRequest
+}
+
+export async function fetchAugmentTierList(): Promise<AugmentTierList> {
+  if (!augmentTierListRequest) augmentTierListRequest = getJson<AugmentTierList>(`${STAT_API}/augments_tiers`).catch(error => { augmentTierListRequest = null; throw error })
+  return augmentTierListRequest
+}
+
+export async function fetchPublicProfile(region: string, riotId: string, setKey = 'TFTSet19'): Promise<PublicProfile> {
+  const [gameName, tagLine] = riotId.split('#')
+  if (!gameName?.trim() || !tagLine?.trim()) throw new Error('Saisis un Riot ID au format Nom#Tag.')
+  const url = `${META_PUBLIC_API}/public/profile/lookup_by_riotid/${encodeURIComponent(region)}/${encodeURIComponent(gameName.trim())}/${encodeURIComponent(tagLine.trim())}?source=full_profile&tft_set=${encodeURIComponent(setKey)}`
+  const profile = await getJson<PublicProfile>(url)
+  if (profile?.summoner?.is_profile_hidden) throw new Error('Ce profil est privé sur MetaTFT.')
+  if (!profile?.summoner && !Array.isArray(profile?.matches)) throw new Error('Profil introuvable ou non disponible.')
+  return profile
 }
 function asNumber(value: unknown): number | undefined {
   const n = Number(value)
@@ -99,14 +163,7 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
   // Les identifiants MetaTFT et CommunityDragon ne sont pas toujours strictement identiques.
   // On crée des alias normalisés pour ne pas afficher les IDs bruts dans l'interface.
   const catalogSets = setData ? [setData, ...setEntries.filter((entry: any) => entry !== setData)] : setEntries
-  const normalizeGameKey = (value: unknown) => String(value ?? '')
-    .toLowerCase()
-    .replace(/^da_/, '')
-    .replace(/^tftset\d+_?/, '')
-    .replace(/^tft\d+_?/, '')
-    .replace(/^tft_?/, '')
-    .replace(/[^a-z0-9]/g, '')
-    .replace(/\d+$/, '')
+  const normalizeGameKey = (value: unknown) => normalizeTftId(value)
   const readableId = (value: unknown) => String(value ?? '')
     .replace(/^DA_/i, '')
     .replace(/^TFT(?:Set)?\d*_?/i, '')
@@ -115,6 +172,7 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .trim()
 
+  const ddragon = filters.catalogue === 'communitydragon' ? await fetchTftCatalog().catch(error => { console.warn('[mTFT] Data Dragon indisponible :', error); return null }) : null
   const championMap = new Map<string, Champion>()
   const addChampion = (key: unknown, value: Champion) => {
     const raw = String(key ?? '')
@@ -122,6 +180,10 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     championMap.set(raw, value)
     const normalized = normalizeGameKey(raw)
     if (normalized && !championMap.has(normalized)) championMap.set(normalized, value)
+  }
+  for (const champion of ddragon?.champions ?? []) {
+    addChampion(champion.apiName, champion)
+    addChampion(champion.name, champion)
   }
   for (const champion of catalogSets.flatMap((entry: any) => entry?.champions ?? [])) {
     if (!champion?.apiName) continue
@@ -170,6 +232,10 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     const normalized = normalizeGameKey(raw)
     if (normalized && !traitCatalog.has(normalized)) traitCatalog.set(normalized, value)
   }
+  for (const trait of ddragon?.traits ?? []) {
+    addTrait(trait.apiName, trait)
+    addTrait(trait.name, trait)
+  }
   for (const trait of catalogSets.flatMap((entry: any) => entry?.traits ?? [])) {
     if (!trait?.apiName) continue
     const resolved: Trait = {
@@ -203,6 +269,10 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     itemCatalog.set(raw, value)
     const normalized = normalizeGameKey(raw)
     if (normalized && !itemCatalog.has(normalized)) itemCatalog.set(normalized, value)
+  }
+  for (const item of ddragon?.items ?? []) {
+    addItem(item.apiName, item)
+    addItem(item.name, item)
   }
   for (const item of gameData.items ?? []) {
     if (!item?.apiName) continue
@@ -351,20 +421,28 @@ export function fetchCompDetails(compId: string, clusterId: string): Promise<Com
 
 
 export function getChampion(apiName: string): Champion | undefined {
-  const normalized = apiName.toLowerCase()
-    .replace(/^da_/, '')
-    .replace(/^tft(?:set)?\d*_?/, '')
-    .replace(/[^a-z0-9]/g, '')
-    .replace(/\d+$/, '')
+  const normalized = normalizeTftId(apiName)
   return championCatalog.get(apiName) ?? championCatalog.get(normalized)
 }
 
+let augmentCatalog: Map<string, Augment> = new Map()
+export function setAugmentCatalog(augments: Augment[]) {
+  augmentCatalog = new Map<string, Augment>()
+  for (const augment of augments) {
+    augmentCatalog.set(augment.apiName, augment)
+    const normalized = normalizeTftId(augment.apiName)
+    if (normalized && !augmentCatalog.has(normalized)) augmentCatalog.set(normalized, augment)
+  }
+}
+export function getAugment(apiName: string): Augment {
+  return augmentCatalog.get(apiName) ?? augmentCatalog.get(normalizeTftId(apiName)) ?? { apiName, name: readableCatalogId(apiName) || 'Augment inconnu' }
+}
+function readableCatalogId(value: string) {
+  return value.replace(/^DA_/i, '').replace(/^TFT(?:Set)?\d*_?/i, '').replace(/\d+/g, ' ').replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim()
+}
+
 export function getItem(apiName: string): Item {
-  const normalized = apiName.toLowerCase()
-    .replace(/^da_/, '')
-    .replace(/^tft(?:set)?\d*_?/, '')
-    .replace(/[^a-z0-9]/g, '')
-    .replace(/\d+$/, '')
+  const normalized = normalizeTftId(apiName)
   return itemCatalog.get(apiName) ?? itemCatalog.get(normalized) ?? {
     apiName,
     name: apiName.replace(/^DA_/, '').replace(/^TFT(?:Set)?\d*_?/i, '').replace(/\d+$/, '').replace(/[_-]+/g, ' ') || 'Objet inconnu',

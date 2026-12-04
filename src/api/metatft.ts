@@ -40,12 +40,21 @@ function asNumber(value: unknown): number | undefined {
 let itemCatalog: Map<string, Item> = new Map()
 const compDetailsRequests = new Map<string, Promise<CompDetails>>()
 
-export async function fetchCurrentComps(): Promise<{ comps: Comp[]; patch: string; setName: string }> {
+export type CompFilters = { queue: string; patch: string; days: string; rank: string; permitFilterAdjustment: boolean }
+
+export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', patch: 'current', days: '3', rank: 'GOLD,PLATINUM,EMERALD', permitFilterAdjustment: true }): Promise<{ comps: Comp[]; patch: string; setName: string }> {
   // Les données MetaTFT sont prioritaires : CommunityDragon ne doit jamais
   // empêcher l'affichage des compositions.
+  const params = new URLSearchParams({
+    queue: filters.queue,
+    patch: filters.patch,
+    days: filters.days,
+    rank: filters.rank,
+    permit_filter_adjustment: String(filters.permitFilterAdjustment),
+  })
   const [meta, stats] = await Promise.all([
-    getJson<any>(`${API}/comps_data?queue=1100`),
-    getJson<any>(`${API}/comps_stats?queue=1100&patch=current&days=3&rank=CHALLENGER,DIAMOND,EMERALD,GRANDMASTER,MASTER,PLATINUM&permit_filter_adjustment=true`),
+    getJson<any>(`${API}/comps_data?queue=${encodeURIComponent(filters.queue)}`),
+    getJson<any>(`${API}/comps_stats?${params.toString()}`),
   ])
   let gameData: any = {}
   try {

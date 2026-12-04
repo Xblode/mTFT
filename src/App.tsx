@@ -351,6 +351,16 @@ function App() {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('placement')
+  const [ascending, setAscending] = useState(true)
+  const [queue, setQueue] = useState('1100')
+  const [patchFilter, setPatchFilter] = useState('current')
+  const [days, setDays] = useState('3')
+  const [rankPreset, setRankPreset] = useState('GOLD,PLATINUM,EMERALD')
+  const [situational, setSituational] = useState(true)
+  const [minGames, setMinGames] = useState('0')
+  const [unitCount, setUnitCount] = useState('all')
+  const [showExtraFilters, setShowExtraFilters] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [details, setDetails] = useState<Record<string, CompDetails>>({})
@@ -362,7 +372,7 @@ function App() {
   useEffect(() => {
     let active = true
     setState('loading')
-    fetchCurrentComps()
+    fetchCurrentComps({ queue, patch: patchFilter, days, rank: rankPreset, permitFilterAdjustment: situational })
       .then(data => {
         if (!active) return
         setComps(data.comps)
@@ -376,12 +386,23 @@ function App() {
         setState('error')
       })
     return () => { active = false }
-  }, [refreshKey])
+  }, [refreshKey, queue, patchFilter, days, rankPreset, situational])
 
   const visible = useMemo(() => {
-    const filtered = comps.filter(comp => `${comp.name} ${comp.units.map(u => u.name).join(' ')} ${comp.traits.join(' ')}`.toLowerCase().includes(query.toLowerCase()))
-    return filtered.sort((a, b) => sort === 'placement' ? a.avgPlacement - b.avgPlacement : sort === 'winrate' ? (b.winRate ?? 0) - (a.winRate ?? 0) : b.games - a.games)
-  }, [comps, query, sort])
+    const filtered = comps.filter(comp => {
+      const text = (comp.name + ' ' + comp.units.map(u => u.name).join(' ') + ' ' + comp.traits.join(' ')).toLowerCase()
+      return text.includes(query.toLowerCase()) && comp.games >= Number(minGames) &&
+        (unitCount === 'all' || comp.units.length === Number(unitCount))
+    })
+    return filtered.sort((a, b) => {
+      const result = sort === 'placement' ? a.avgPlacement - b.avgPlacement
+        : sort === 'top4' ? (b.topFour ?? 0) - (a.topFour ?? 0)
+        : sort === 'winrate' ? (b.winRate ?? 0) - (a.winRate ?? 0)
+        : sort === 'pickrate' ? b.pickRate - a.pickRate
+        : b.games - a.games
+      return ascending ? result : -result
+    })
+  }, [comps, query, sort, ascending, minGames, unitCount])
 
   async function toggleComp(comp: Comp) {
     if (expanded === comp.id) { setExpanded(null); return }
@@ -463,16 +484,39 @@ function App() {
         </div>
       </section>
 
-      <section className="tft-toolbar">
-        <label className="tft-search"><Ico name="search" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher un champion, une composition ou un trait…" /></label>
-        <label className="tft-toolbar-meta">Trier par</label>
-        <select className="tft-select" value={sort} onChange={e => setSort(e.target.value)}>
-          <option value="placement">Placement moyen</option>
-          <option value="winrate">Top 1</option>
-          <option value="games">Parties</option>
-        </select>
-        <Button variant="ghost" title="Actualiser les données" onClick={() => { setDetails({}); setRefreshKey(v => v + 1) }} disabled={state === 'loading'}><Ico name="refresh" /></Button>
-        <div className="tft-status"><span className={state === 'ready' ? 'status-dot ok' : 'status-dot'} />{state === 'ready' ? 'Données synchronisées' : state === 'loading' ? 'Synchronisation…' : 'Source indisponible'}</div>
+      <section className="tft-config-toolbar" aria-label="Configuration des compositions">
+        <div className="tft-stats-filters">
+          <span className="tft-filter-icon" aria-hidden="true"><Ico name="filter" /></span>
+          <label className="tft-filter-select"><span className="sr-only">Mode de jeu</span><select value={queue} onChange={e => setQueue(e.target.value)}><option value="1100">Classée</option><option value="1090">Normal</option><option value="1160">Double Up</option><option value="1130">Hyper Roll</option></select></label>
+          <label className="tft-filter-select"><span className="sr-only">Patch</span><select value={patchFilter} onChange={e => setPatchFilter(e.target.value)}><option value="current">{patch}</option><option value="all">Tous les patchs</option></select></label>
+          <label className="tft-filter-select"><span className="sr-only">Période</span><select value={days} onChange={e => setDays(e.target.value)}><option value="3">Les 3 derniers jours</option><option value="7">Les 7 derniers jours</option><option value="14">Les 14 derniers jours</option><option value="30">Les 30 derniers jours</option></select></label>
+          <label className="tft-filter-select"><span className="sr-only">Rang</span><select value={rankPreset} onChange={e => setRankPreset(e.target.value)}><option value="GOLD,PLATINUM,EMERALD">Or, Platine, Émeraude</option><option value="PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER">Platine et supérieur</option><option value="IRON,BRONZE,SILVER,GOLD,PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER">Tous les rangs</option></select></label>
+          <button className={showExtraFilters ? 'tft-filter-add is-active' : 'tft-filter-add'} type="button" aria-label="Filtres supplémentaires" aria-expanded={showExtraFilters} onClick={() => setShowExtraFilters(value => !value)}><Ico name="plus" /></button>
+          <span className="tft-filter-status"><span className={state === 'ready' ? 'status-dot ok' : 'status-dot'} />{state === 'ready' ? 'À jour' : state === 'loading' ? 'Chargement…' : state === 'error' ? 'Erreur' : '—'}</span>
+        </div>
+        {showExtraFilters && <div className="tft-extra-filters">
+          <label>Parties minimum<select value={minGames} onChange={e => setMinGames(e.target.value)}><option value="0">Toutes</option><option value="50">50+</option><option value="100">100+</option><option value="250">250+</option><option value="500">500+</option></select></label>
+          <label>Nombre d’unités<select value={unitCount} onChange={e => setUnitCount(e.target.value)}><option value="all">Tous</option><option value="6">6 unités</option><option value="7">7 unités</option><option value="8">8 unités</option><option value="9">9 unités</option></select></label>
+          <button type="button" className="tft-text-button" onClick={() => { setMinGames('0'); setUnitCount('all') }}>Réinitialiser</button>
+        </div>}
+        <div className="tft-comps-settings">
+          <div className="tft-situational-wrap"><button type="button" className={situational ? 'tft-situational is-active' : 'tft-situational'} onClick={() => setSituational(value => !value)} aria-pressed={situational}>Situationnel <Ico name={situational ? 'check' : 'x'} /></button></div>
+          <div className="tft-sort-control"><span>Trier :</span><select className="tft-select" value={sort} onChange={e => setSort(e.target.value)}><option value="placement">Avg Placement</option><option value="top4">Top 4</option><option value="winrate">Top 1</option><option value="games">Parties</option><option value="pickrate">Pick rate</option></select></div>
+          <div className="tft-sort-direction" role="group" aria-label="Sens du tri">
+            <button type="button" aria-label="Ordre croissant" aria-pressed={ascending} className={ascending ? 'is-active' : ''} onClick={() => setAscending(true)}><Ico name="sort-up" /></button>
+            <button type="button" aria-label="Ordre décroissant" aria-pressed={!ascending} className={!ascending ? 'is-active' : ''} onClick={() => setAscending(false)}><Ico name="sort-down" /></button>
+          </div>
+          <label className="tft-search"><Ico name="search" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Filtrer les compositions" /></label>
+          <a className="tft-patreon-button" href="https://www.patreon.com/MetaTFT/membership" target="_blank" rel="noreferrer" aria-label="Débloquer les fonctionnalités MetaTFT sur Patreon" title="Fonctionnalités avancées MetaTFT"><Ico name="unlock" /><Ico name="lock" /></a>
+          <div className="tft-toolbar-actions">
+            <button className="tft-icon-button" type="button" aria-label="Paramètres" aria-expanded={showSettings} onClick={() => setShowSettings(value => !value)}><Ico name="settings" /></button>
+            <Button variant="ghost" title="Actualiser les données" onClick={() => { setDetails({}); setRefreshKey(v => v + 1) }} disabled={state === 'loading'}><Ico name="refresh" /></Button>
+          </div>
+        </div>
+        {showSettings && <div className="tft-extra-filters tft-settings-panel">
+          <span>Source : MetaTFT</span><span>Catalogue : CommunityDragon</span><span>Set : {setName}</span>
+          <button type="button" className="tft-text-button" onClick={() => { setQueue('1100'); setPatchFilter('current'); setDays('3'); setRankPreset('GOLD,PLATINUM,EMERALD'); setSituational(true); setMinGames('0'); setUnitCount('all'); setSort('placement'); setAscending(true); setQuery('') }}>Réinitialiser les paramètres</button>
+        </div>}
       </section>
 
       <div className="tft-list-head">

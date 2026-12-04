@@ -231,12 +231,23 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
       traitCatalog.get(id) ?? traitCatalog.get(normalizeGameKey(id)) ?? { apiName: id, name: readableId(id) || id }
     )
     const rawCompName = String(cluster?.name_string ?? '').trim()
-    const compNameLooksLikeIds = !rawCompName ||
-      /(?:^|[\\s,|])(?:DA_|TFT(?:Set)?\d*_)/i.test(rawCompName) ||
-      /_[A-Z0-9_]+/.test(rawCompName)
-    const compName = compNameLooksLikeIds
-      ? units.slice(0, 3).map(unit => unit.name).join(' · ')
-      : rawCompName
+    const compName = rawCompName
+      ? rawCompName.split(',').map((token: string) => {
+        const id = token.trim()
+        const normalized = normalizeGameKey(id)
+        const trait = traitCatalog.get(id) ?? traitCatalog.get(normalized)
+        const champion = championMap.get(id) ?? championMap.get(normalized)
+        if (trait?.name) return trait.name
+        if (champion?.name) return champion.name
+        return id
+          .replace(/^DA_/i, '')
+          .replace(/\d+(?=_|$)/g, '')
+          .replace(/[_-]+/g, ' ')
+          .replace(/([a-z])([A-Z])/g, '$1 $2')
+          .replace(/\s+/g, ' ')
+          .trim()
+      }).filter(Boolean).join(' · ')
+      : units.slice(0, 3).map(unit => unit.name).join(' · ')
     return [{
       id,
       clusterId,

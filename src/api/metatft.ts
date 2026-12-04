@@ -1,3 +1,7 @@
+import { z } from 'zod';
+import { fetchApiQuery, invalidateApiCache } from './queryClient';
+import { normalizeTftIdWithoutNumbers as normalizeTftId } from '../shared/utils/tftIds';
+
 export type Champion = { apiName: string; name: string; cost?: number; image?: string; traits: string[]; traitItems?: Trait[]; description?: string; abilityName?: string; abilityDescription?: string; abilityImage?: string; baseStats?: { health?: number; attackDamage?: number; armor?: number; magicResist?: number; attackSpeed?: number; range?: number; mana?: number } }
 export type Trait = { apiName: string; name: string; image?: string }
 export type Item = { apiName: string; name: string; image?: string; description?: string }
@@ -24,10 +28,23 @@ const STAT_API = 'https://api-hc.metatft.com/tft-stat-api'
 const META_PUBLIC_API = 'https://api.metatft.com'
 const CDRAGON = 'https://raw.communitydragon.org/latest/cdragon/tft/en_us.json'
 const DDRAGON = 'https://ddragon.leagueoflegends.com/cdn'
-let riotCatalogRequest: Promise<{ version: string; champions: Champion[]; items: Item[]; traits: Trait[]; augments: Augment[] }> | null = null
-let globalOverviewRequest: Promise<GlobalTftOverview> | null = null
-let augmentTierListRequest: Promise<AugmentTierList> | null = null
-const compAugmentTierRequests = new Map<string, Promise<CompAugmentTierResponse>>()
+const CACHE_TTL = {
+  catalog: 12 * 60 * 60 * 1_000,
+  overview: 10 * 60 * 1_000,
+  augmentTierList: 30 * 60 * 1_000,
+  compAugments: 10 * 60 * 1_000,
+  compDetails: 10 * 60 * 1_000,
+};
+
+const recordSchema = z.record(z.string(), z.unknown());
+const compDetailsEnvelopeSchema = z.object({
+  results: recordSchema,
+}).passthrough();
+const recordArraySchema = z.array(z.object({}).passthrough());
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { headers: { Accept: 'application/json, text/plain, */*' } })
@@ -50,73 +67,65 @@ function iconUrl(path?: string): string | undefined {
 function splitList(value: unknown): string[] {
   return typeof value === 'string' ? value.split(',').map(v => v.trim()).filter(Boolean) : []
 }
-function normalizeTftId(value: unknown): string {
-  return String(value ?? '').toLowerCase().replace(/^da_/, '').replace(/^tft(?:set)?\d*_?/, '').replace(/\d+/g, '').replace(/[^a-z0-9]/g, '')
-}
+
 function ddragonImage(version: string, image: any, preferFull = false): string | undefined {
   if (!image?.group) return undefined
   const file = (preferFull ? image.full : image.icon) || image.full || image.icon
   return file ? `${DDRAGON}/${version}/img/${image.group}/${encodeURIComponent(file)}` : undefined
 }
 
-export async function fetchTftCatalog() {
-  if (!riotCatalogRequest) {
-    riotCatalogRequest = (async () => {
-      const versions = await getJson<string[]>('https://ddragon.leagueoflegends.com/api/versions.json')
-      const version = versions[0]
-      if (!version) throw new Error('Version Data Dragon indisponible.')
-      const [championsData, itemsData, traitsData, augmentsData] = await Promise.all([
-        getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-champion.json`),
-        getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-item.json`),
-        getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-trait.json`),
-        getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-augments.json`),
-      ])
-      const champions: Champion[] = Object.values(championsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), cost: asNumber(entry.cost), image: ddragonImage(version, entry.image), traits: [] }))
-      const items: Item[] = Object.values(itemsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), image: ddragonImage(version, entry.image, true) }))
-      const traits: Trait[] = Object.values(traitsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), image: ddragonImage(version, entry.image, true) }))
-      const augments: Augment[] = Object.values(augmentsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), description: String(entry.description ?? ''), image: ddragonImage(version, entry.image, true) }))
-      championCatalog = new Map<string, Champion>()
-      for (const champion of champions) {
-        championCatalog.set(champion.apiName, champion)
-        const key = normalizeTftId(champion.apiName)
-        if (key && !championCatalog.has(key)) championCatalog.set(key, champion)
-      }
-      itemCatalog = new Map<string, Item>()
-      for (const item of items) {
-        itemCatalog.set(item.apiName, item)
-        const key = normalizeTftId(item.apiName)
-        if (key && !itemCatalog.has(key)) itemCatalog.set(key, item)
-      }
-      setAugmentCatalog(augments)
-      return { version, champions, items, traits, augments }
-    })().catch(error => { riotCatalogRequest = null; throw error })
-  }
-  return riotCatalogRequest
+export function fetchTftCatalog() {
+  return fetchApiQuery(['catalog', 'riot'], async () => {
+    const versions = await getJson<string[]>('https://ddragon.leagueoflegends.com/api/versions.json')
+          const version = versions[0]
+          if (!version) throw new Error('Version Data Dragon indisponible.')
+          const [championsData, itemsData, traitsData, augmentsData] = await Promise.all([
+            getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-champion.json`),
+            getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-item.json`),
+            getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-trait.json`),
+            getJson<any>(`${DDRAGON}/${version}/data/en_US/tft-augments.json`),
+          ])
+          const champions: Champion[] = Object.values(championsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), cost: asNumber(entry.cost), image: ddragonImage(version, entry.image), traits: [] }))
+          const items: Item[] = Object.values(itemsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), image: ddragonImage(version, entry.image, true) }))
+          const traits: Trait[] = Object.values(traitsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), image: ddragonImage(version, entry.image, true) }))
+          const augments: Augment[] = Object.values(augmentsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), description: String(entry.description ?? ''), image: ddragonImage(version, entry.image, true) }))
+          championCatalog = new Map<string, Champion>()
+          for (const champion of champions) {
+            championCatalog.set(champion.apiName, champion)
+            const key = normalizeTftId(champion.apiName)
+            if (key && !championCatalog.has(key)) championCatalog.set(key, champion)
+          }
+          itemCatalog = new Map<string, Item>()
+          for (const item of items) {
+            itemCatalog.set(item.apiName, item)
+            const key = normalizeTftId(item.apiName)
+            if (key && !itemCatalog.has(key)) itemCatalog.set(key, item)
+          }
+          setAugmentCatalog(augments)
+          return { version, champions, items, traits, augments }
+  }, CACHE_TTL.catalog);
+}
+export function fetchGlobalTftOverview(): Promise<GlobalTftOverview> {
+  return fetchApiQuery(['overview', 'global'], () => getJson<GlobalTftOverview>(`${API}/unit_items_processed`), CACHE_TTL.overview);
 }
 
-export async function fetchGlobalTftOverview(): Promise<GlobalTftOverview> {
-  if (!globalOverviewRequest) globalOverviewRequest = getJson<GlobalTftOverview>(`${API}/unit_items_processed`).catch(error => { globalOverviewRequest = null; throw error })
-  return globalOverviewRequest
+export function fetchAugmentTierList(): Promise<AugmentTierList> {
+  return fetchApiQuery(['overview', 'augment-tiers'], () => getJson<AugmentTierList>(`${STAT_API}/augments_tiers`), CACHE_TTL.augmentTierList);
 }
 
-export async function fetchAugmentTierList(): Promise<AugmentTierList> {
-  if (!augmentTierListRequest) augmentTierListRequest = getJson<AugmentTierList>(`${STAT_API}/augments_tiers`).catch(error => { augmentTierListRequest = null; throw error })
-  return augmentTierListRequest
+export function fetchCompAugmentTiers(clusterId: string): Promise<CompAugmentTierResponse> {
+  return fetchApiQuery(
+    ['comp-augments', clusterId],
+    () => getJson<CompAugmentTierResponse>(`${API}/comp_augment_tiers?cluster_id=${encodeURIComponent(clusterId)}`),
+    CACHE_TTL.compAugments,
+  );
 }
-
-export async function fetchCompAugmentTiers(clusterId: string): Promise<CompAugmentTierResponse> {
-  const cached = compAugmentTierRequests.get(clusterId)
-  if (cached) return cached
-  const request = getJson<CompAugmentTierResponse>(`${API}/comp_augment_tiers?cluster_id=${encodeURIComponent(clusterId)}`)
-  compAugmentTierRequests.set(clusterId, request)
-  request.catch(() => { if (compAugmentTierRequests.get(clusterId) === request) compAugmentTierRequests.delete(clusterId) })
-  return request
-}
-
-export async function fetchPublicProfile(region: string, riotId: string, setKey = 'TFTSet19'): Promise<PublicProfile> {
+export async function fetchPublicProfile(region: string, riotId: string, setKey?: string): Promise<PublicProfile> {
   const [gameName, tagLine] = riotId.split('#')
   if (!gameName?.trim() || !tagLine?.trim()) throw new Error('Saisis un Riot ID au format Nom#Tag.')
-  const url = `${META_PUBLIC_API}/public/profile/lookup_by_riotid/${encodeURIComponent(region)}/${encodeURIComponent(gameName.trim())}/${encodeURIComponent(tagLine.trim())}?source=full_profile&tft_set=${encodeURIComponent(setKey)}`
+  const params = new URLSearchParams({ source: 'full_profile' });
+  if (setKey) params.set('tft_set', setKey);
+  const url = `${META_PUBLIC_API}/public/profile/lookup_by_riotid/${encodeURIComponent(region)}/${encodeURIComponent(gameName.trim())}/${encodeURIComponent(tagLine.trim())}?${params.toString()}`
   const profile = await getJson<PublicProfile>(url)
   if (profile?.summoner?.is_profile_hidden) throw new Error('Ce profil est privé sur MetaTFT.')
   if (!profile?.summoner && !Array.isArray(profile?.matches)) throw new Error('Profil introuvable ou non disponible.')
@@ -131,12 +140,12 @@ let itemCatalog: Map<string, Item> = new Map()
 let championCatalog: Map<string, Champion> = new Map()
 let activeChampionKeys = new Set<string>()
 let activeChampionApiKeys = new Set<string>()
-const compDetailsRequests = new Map<string, Promise<CompDetails>>()
+
 
 export type CatalogSource = 'communitydragon' | 'local'
 export type CompFilters = { queue: string; patch: string; days: string; rank: string; permitFilterAdjustment: boolean; catalogue: CatalogSource }
 
-export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', patch: 'current', days: '3', rank: 'PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER', permitFilterAdjustment: true, catalogue: 'communitydragon' }): Promise<{ comps: Comp[]; patch: string; setName: string }> {
+export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', patch: 'current', days: '3', rank: 'PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER', permitFilterAdjustment: true, catalogue: 'communitydragon' }): Promise<{ comps: Comp[]; patch: string; setName: string; setKey: string }> {
   // Les données MetaTFT sont prioritaires : CommunityDragon ne doit jamais
   // empêcher l'affichage des compositions.
   const params = new URLSearchParams({
@@ -424,34 +433,45 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     comps,
     patch: String(meta?.patch ?? '19.1'),
     setName: String(setData?.name ?? (setNumber ? `Set ${setNumber}` : setKey)),
+    setKey,
   }
 }
 
 export function fetchCompDetails(compId: string, clusterId: string): Promise<CompDetails> {
-  const key = clusterId + ':' + compId
-  const cached = compDetailsRequests.get(key)
-  if (cached) return cached
+  return fetchApiQuery(
+    ['comp-details', clusterId, compId],
+    async () => {
+      const raw = await getJson<unknown>(`${API}/comp_details?comp=${encodeURIComponent(compId)}&cluster_id=${encodeURIComponent(clusterId)}`);
+      const envelope = compDetailsEnvelopeSchema.safeParse(raw);
+      if (!envelope.success) throw new Error('Données MetaTFT invalides pour les détails de cette composition.');
 
-  const request = getJson<any>(`${API}/comp_details?comp=${encodeURIComponent(compId)}&cluster_id=${encodeURIComponent(clusterId)}`)
-    .then(data => {
-      if (!data?.results || typeof data.results !== 'object') throw new Error('Détails de composition indisponibles.')
+      const results = envelope.data.results;
+      const unitRows = recordArraySchema.safeParse(results.unit_stats);
+      const itemRows = recordArraySchema.safeParse(results.itemNames);
+
       return {
-        ...data.results,
-        unit_stats: Array.isArray(data.results.unit_stats) ? data.results.unit_stats.filter((row: any) => row && typeof row === 'object').map((row: any) => ({ ...row, tiers: Array.isArray(row.tiers) ? row.tiers : [] })) : [],
-        itemNames: Array.isArray(data.results.itemNames) ? data.results.itemNames.filter((row: any) => row && typeof row === 'object').map((row: any) => ({
-          ...row,
-          units: Array.isArray(row.units) ? row.units.filter((unit: any) => unit && typeof unit === 'object') : [],
-        })) : [],
-      } as CompDetails
-    })
-  compDetailsRequests.set(key, request)
-  request.catch(() => {
-    if (compDetailsRequests.get(key) === request) compDetailsRequests.delete(key)
-  })
-  return request
+        ...results,
+        unit_stats: unitRows.success
+          ? unitRows.data
+            .filter(row => typeof row.unit === 'string')
+            .map(row => ({
+              ...row,
+              tiers: Array.isArray(row.tiers) ? row.tiers.filter(isRecord) : [],
+            }))
+          : [],
+        itemNames: itemRows.success
+          ? itemRows.data
+            .filter(row => typeof row.itemNames === 'string')
+            .map(row => ({
+              ...row,
+              units: Array.isArray(row.units) ? row.units.filter(isRecord) : [],
+            }))
+          : [],
+      } as CompDetails;
+    },
+    CACHE_TTL.compDetails,
+  );
 }
-
-
 export function getAllChampions(): Champion[] {
   const source = activeChampionApiKeys.size > 0
     ? [...activeChampionApiKeys].map(apiName => championCatalog.get(apiName)).filter((champion): champion is Champion => champion !== undefined)
@@ -500,4 +520,15 @@ export function getItem(apiName: string): Item {
     apiName,
     name: apiName.replace(/^DA_/, '').replace(/^TFT(?:Set)?\d*_?/i, '').replace(/\d+$/, '').replace(/[_-]+/g, ' ') || 'Objet inconnu',
   }
+}
+
+
+/** Clear remote-data caches so the next refresh performs fresh API requests. */
+export function invalidateMetaTftCache(): void {
+  invalidateApiCache();
+  itemCatalog.clear();
+  championCatalog.clear();
+  augmentCatalog.clear();
+  activeChampionKeys.clear();
+  activeChampionApiKeys.clear();
 }

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { CompDetails, CompUnit, Item, ItemBuildStat, UnitItemStat } from '../../../api/metatft'
 import { getItem } from '../../../api/metatft'
+import { normalizeTftIdWithoutTrailingNumbers as normalizeUnitKey } from '../../../shared/utils/tftIds'
 
 export type ItemDisplayMode = 'recommended' | 'best' | 'all' | 'none'
 export type ItemCategory = 'normal' | 'radiant' | 'artifact' | 'emblem'
@@ -26,14 +27,7 @@ type DisplayedItems = {
   itemPick?: number
 }
 
-function normalizeUnitKey(value: unknown) {
-  return String(value ?? '')
-    .toLowerCase()
-    .replace(/^da_/, '')
-    .replace(/^tft(?:set)?\d*_?/, '')
-    .replace(/[^a-z0-9]/g, '')
-    .replace(/\d+$/, '')
-}
+
 
 function isExcludedItem(item: Item): boolean {
   const key = (item.apiName + ' ' + item.name).toLowerCase().replace(/[^a-z0-9]/g, '')

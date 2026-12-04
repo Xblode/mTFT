@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { AugmentTierList, Comp, CompDetails, CompAugmentTierData, GlobalTftOverview, ItemBuildStat, PublicProfile, UnitItemStat, fetchAugmentTierList, fetchCompAugmentTiers, fetchCompDetails, fetchCurrentComps, fetchGlobalTftOverview, fetchPublicProfile, fetchTftCatalog, getAllChampions, getAugment, getChampion, getItem } from './api/metatft'
+import { AugmentTierList, Comp, CompDetails, CompAugmentTierData, GlobalTftOverview, ItemBuildStat, PublicProfile, UnitItemStat, fetchAugmentTierList, fetchCompAugmentTiers, fetchCompDetails, fetchCurrentComps, fetchGlobalTftOverview, fetchPublicProfile, fetchTftCatalog, getAllChampions, getAugment, getChampion, getItem, invalidateMetaTftCache } from './api/metatft'
 import { LayoutShell } from './components/Layout/LayoutShell'
 import { Button } from './components/ui/atoms/Button'
 import { Badge } from './components/ui/atoms/Badge'
 import { Ico } from './Ico'
 import { tip } from './components/ui/molecules/Tooltip'
 import { PopCharacter, getDisplayedItems, getMainItemHolders, type ItemCategory, type ItemDisplayMode } from './components/Features/Comps/popCharacter'
+import { normalizeTftIdWithoutNumbers as normalizeOptionKey } from './shared/utils/tftIds'
 
 type ApiState = 'loading' | 'ready' | 'error' | 'empty'
 
@@ -61,7 +62,7 @@ function ChampionStrip({ comp, itemDisplayMode, itemCategory, carriesOnly, carri
   const orderedUnits = [...comp.units].sort((a, b) => carriesFirst && mainHolders.has(a.apiName) !== mainHolders.has(b.apiName)
     ? Number(mainHolders.has(b.apiName)) - Number(mainHolders.has(a.apiName))
     : 0)
-  const visibleUnits = orderedUnits
+  const visibleUnits = carriesOnly && details ? orderedUnits.filter(unit => mainHolders.has(unit.apiName)) : orderedUnits
   return (
     <span className="tft-champions-column" ref={stripRef}>
       <span className="tft-traits">
@@ -111,14 +112,7 @@ function ChampionStrip({ comp, itemDisplayMode, itemCategory, carriesOnly, carri
 type CompOptionUnit = { apiName: string; name: string; image?: string }
 type CompOptionBoard = { id: string; level: number; units: CompOptionUnit[]; roundWinRate?: number; avgPlacement?: number; count?: number; score?: number }
 
-function normalizeOptionKey(value: unknown) {
-  return String(value ?? '')
-    .toLowerCase()
-    .replace(/^da_/, '')
-    .replace(/^tft(?:set)?\d*_?/, '')
-    .replace(/\d+/g, '')
-    .replace(/[^a-z0-9]/g, '')
-}
+
 
 function optionField(record: any, keys: string[]) {
   for (const key of keys) {
@@ -1135,6 +1129,7 @@ function App() {
   const [detailErrors, setDetailErrors] = useState<Record<string, string>>({})
   const [patch, setPatch] = useState('—')
   const [setName, setSetName] = useState('Set actif')
+  const [activeSetKey, setActiveSetKey] = useState('')
 
   useEffect(() => {
     let active = true
@@ -1146,6 +1141,7 @@ function App() {
         setComps(data.comps)
         setPatch(data.patch)
         setSetName(data.setName)
+        setActiveSetKey(data.setKey)
         setState(data.comps.length ? 'ready' : 'empty')
       })
       .catch(err => {
@@ -1252,7 +1248,7 @@ function App() {
     setProfileError('')
     setProfile(null)
     try {
-      const result = await fetchPublicProfile(profileRegion, riotId)
+      const result = await fetchPublicProfile(profileRegion, riotId, activeSetKey || undefined)
       setProfile(result)
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : 'Impossible de récupérer ce profil.')
@@ -1431,7 +1427,7 @@ function App() {
               <option value="sort">Réinitialiser le tri</option>
               <option value="search">Effacer la recherche</option>
             </select>
-            <Button variant="ghost" title="Actualiser les données" onClick={() => { setDetails({}); setRefreshKey(v => v + 1) }} disabled={state === 'loading'}><Ico name="refresh" /></Button>
+            <Button variant="ghost" title="Actualiser les données" onClick={() => { invalidateMetaTftCache(); setDetails({}); setRefreshKey(v => v + 1) }} disabled={state === 'loading'}><Ico name="refresh" /></Button>
           </div>
         </div>
       </section>

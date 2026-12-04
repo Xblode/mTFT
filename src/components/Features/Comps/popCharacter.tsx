@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { CompDetails, CompUnit, Item, ItemBuildStat, UnitItemStat } from '../../../api/metatft'
 import { getItem } from '../../../api/metatft'
@@ -7,7 +7,7 @@ export type ItemDisplayMode = 'recommended' | 'best' | 'carries' | 'all' | 'none
 
 type UnitItemBuild = {
   items: Item[]
-  avg?: number
+  avg: number | undefined
   itemPick: number
 }
 
@@ -179,6 +179,8 @@ export function PopCharacter({
   }, [open, unit.apiName, details])
 
   const stats = unitStats(details, unit.apiName)
+  const tiers = stats?.tiers ?? []
+  const isCarry = getMainItemHolders(details, roster).has(unit.apiName)
   const builds = getUnitItemBuilds(details, unit.apiName)
   const recommended = [...builds].sort((a, b) => b.itemPick - a.itemPick || (a.avg ?? 99) - (b.avg ?? 99))[0]
   const best = [...builds].sort((a, b) => (a.avg ?? 99) - (b.avg ?? 99) || b.itemPick - a.itemPick)[0]
@@ -218,7 +220,7 @@ export function PopCharacter({
             </div>
             <div className="pop-character-heading">
               <strong>{unit.name}</strong>
-              <span className="pop-character-cost">{costLabel(unit.cost)}</span>
+              <span className="pop-character-cost">{costLabel(unit.cost)}{isCarry ? ' · Porteur principal' : ''}</span>
               {traits.length > 0 && (
                 <div className="pop-character-traits">
                   {traits.slice(0, 5).map((trait, index) => <span key={trait + index}>{trait}</span>)}
@@ -233,11 +235,11 @@ export function PopCharacter({
             <div><span>PARTIES</span><strong>{Number(stats?.count ?? 0).toLocaleString('fr-FR') || '—'}</strong></div>
           </section>
 
-          {stats?.tiers?.length > 0 && (
+          {tiers.length > 0 && (
             <section className="pop-character-stars">
               <span className="pop-character-section-title">Répartition par étoiles</span>
               <div>
-                {stats.tiers.slice(0, 3).map(tier => (
+                {tiers.slice(0, 3).map(tier => (
                   <span key={tier.tier}>
                     <b>{tier.tier}★</b>
                     <strong>{percentage(tier.pcnt)}</strong>

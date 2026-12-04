@@ -44,7 +44,7 @@ const compDetailsRequests = new Map<string, Promise<CompDetails>>()
 export type CatalogSource = 'communitydragon' | 'local'
 export type CompFilters = { queue: string; patch: string; days: string; rank: string; permitFilterAdjustment: boolean; catalogue: CatalogSource }
 
-export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', patch: 'current', days: '3', rank: 'GOLD,PLATINUM,EMERALD', permitFilterAdjustment: true, catalogue: 'communitydragon' }): Promise<{ comps: Comp[]; patch: string; setName: string }> {
+export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', patch: 'current', days: '3', rank: 'PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER', permitFilterAdjustment: true, catalogue: 'communitydragon' }): Promise<{ comps: Comp[]; patch: string; setName: string }> {
   // Les données MetaTFT sont prioritaires : CommunityDragon ne doit jamais
   // empêcher l'affichage des compositions.
   const params = new URLSearchParams({

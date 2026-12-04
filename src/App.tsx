@@ -61,7 +61,7 @@ function ChampionStrip({ comp, itemDisplayMode, itemCategory, carriesOnly, carri
   const orderedUnits = [...comp.units].sort((a, b) => carriesFirst && mainHolders.has(a.apiName) !== mainHolders.has(b.apiName)
     ? Number(mainHolders.has(b.apiName)) - Number(mainHolders.has(a.apiName))
     : 0)
-  const visibleUnits = carriesOnly && details ? orderedUnits.filter(unit => mainHolders.has(unit.apiName)) : orderedUnits
+  const visibleUnits = orderedUnits
   return (
     <span className="tft-champions-column" ref={stripRef}>
       <span className="tft-traits">
@@ -75,6 +75,7 @@ function ChampionStrip({ comp, itemDisplayMode, itemCategory, carriesOnly, carri
       <span className="tft-units">
         {visibleUnits.map(unit => {
           const displayedItems = getDisplayedItems(details, unit.apiName, itemDisplayMode, itemCategory)
+          const visibleItems = carriesOnly && !mainHolders.has(unit.apiName) ? [] : displayedItems.items
           const unitStats = details?.unit_stats?.find(stat => stat.unit === unit.apiName || normalizeOptionKey(stat.unit) === normalizeOptionKey(unit.apiName))
           const starTarget = [...(unitStats?.tiers ?? [])].sort((a, b) => Number(b.pcnt ?? 0) - Number(a.pcnt ?? 0))[0]
           return (
@@ -82,11 +83,11 @@ function ChampionStrip({ comp, itemDisplayMode, itemCategory, carriesOnly, carri
               <span className="tft-champion-card">
                 <span className={'tft-champion-portrait-frame cost-' + (unit.cost ?? 0)}>
                   <span className="tft-champion-fallback">{unit.name.slice(0, 1)}</span>
-                  {starTarget && Number(starTarget.tier) >= 2 && Number(starTarget.pcnt) > 0.01 && <span className="tft-champion-stars">{starTarget.tier}★</span>}
+                  {starTarget && Number(starTarget.tier) === 3 && Number(starTarget.pcnt) > 0.01 && <span className="tft-champion-stars" aria-label="3 étoiles"><i>★</i><i>★</i><i>★</i></span>}
                   {unit.image && <img className="tft-champion-portrait" src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
-                  {displayedItems.items.length > 0 && (
+                  {visibleItems.length > 0 && (
                     <span className="tft-champion-items" aria-label="Objets du champion">
-                      {displayedItems.items.map(item => (
+                      {visibleItems.map(item => (
                         <span className="tft-champion-item" key={item.apiName} title={item.name}>
                           {item.image && <img src={item.image} alt={item.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
                         </span>

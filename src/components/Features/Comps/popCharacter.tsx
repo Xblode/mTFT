@@ -35,6 +35,16 @@ function normalizeUnitKey(value: unknown) {
     .replace(/\d+$/, '')
 }
 
+function isExcludedItem(item: Item): boolean {
+  const key = (item.apiName + ' ' + item.name).toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (/(tactician|spatula|fryingpan)/.test(key)) return true
+  return [
+    'bf sword', 'bfsword', 'recurve bow', 'recurvebow', 'needlessly large rod', 'needlesslylargerod',
+    'tear of the goddess', 'tearof thegoddess', 'tearofgoddess', 'chain vest', 'chainvest',
+    'negatron cloak', 'negatroncloak', 'giants belt', 'giantsbelt', 'sparring gloves', 'sparringgloves',
+  ].some(component => key.includes(component.replace(/[^a-z0-9]/g, '')))
+}
+
 function getUnitItemBuilds(details: CompDetails | null, apiName: string): UnitItemBuild[] {
   return (Array.isArray(details?.itemNames) ? details.itemNames : [])
     .map((build: ItemBuildStat) => {
@@ -43,7 +53,7 @@ function getUnitItemBuilds(details: CompDetails | null, apiName: string): UnitIt
       )
       if (!unit) return null
       const ids = [...new Set(String(build.itemNames ?? '').split(/[&,]/).map(id => id.trim()).filter(Boolean))]
-      const items = ids.map(getItem).filter(item => item.apiName && item.apiName !== 'unknown')
+      const items = ids.map(getItem).filter(item => item.apiName && item.apiName !== 'unknown' && !isExcludedItem(item))
       if (!items.length) return null
       return {
         items,
@@ -158,6 +168,16 @@ export function PopCharacter({
   const popupRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const cancelHide = () => {
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current)
+    hideTimerRef.current = null
+  }
+  const scheduleHide = () => {
+    cancelHide()
+    hideTimerRef.current = setTimeout(() => setOpen(false), 260)
+  }
 
   useLayoutEffect(() => {
     if (!open) {
@@ -188,6 +208,8 @@ export function PopCharacter({
     }
   }, [open, unit.apiName, details])
 
+  useLayoutEffect(() => () => cancelHide(), [])
+
   const stats = unitStats(details, unit.apiName)
   const tiers = stats?.tiers ?? []
   const isCarry = getMainItemHolders(details, roster).has(unit.apiName)
@@ -209,11 +231,14 @@ export function PopCharacter({
         ref={triggerRef}
         className="pop-character-trigger"
         onPointerEnter={event => {
-          if (event.pointerType !== 'touch') setOpen(true)
+          if (event.pointerType !== 'touch') {
+            cancelHide()
+            setOpen(true)
+          }
         }}
-        onPointerLeave={() => setOpen(false)}
+        onPointerLeave={scheduleHide}
         onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={scheduleHide}
         tabIndex={0}
         aria-label={'Détails de ' + unit.name}
       >
@@ -225,6 +250,8 @@ export function PopCharacter({
           className={'pop-character ' + costClass(unit.cost)}
           style={{ left: position?.left ?? 0, top: position?.top ?? 0, opacity: position ? 1 : 0 }}
           role="tooltip"
+          onPointerEnter={cancelHide}
+          onPointerLeave={scheduleHide}
         >
           <header className="pop-character-header">
             <div className="pop-character-portrait">

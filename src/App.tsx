@@ -119,9 +119,9 @@ function normalizeOptionKey(value: unknown) {
   return String(value ?? '')
     .toLowerCase()
     .replace(/^da_/, '')
-    .replace(/^tft(?:set)?\\d*_?/, '')
+    .replace(/^tft(?:set)?\d*_?/, '')
     .replace(/[^a-z0-9]/g, '')
-    .replace(/\\d+$/, '')
+    .replace(/\d+$/, '')
 }
 
 function optionField(record: any, keys: string[]) {
@@ -163,7 +163,7 @@ function optionUnits(raw: any, comp: Comp): CompOptionUnit[] {
     const apiName = String(id ?? matched?.apiName ?? name ?? 'unknown')
     return {
       apiName,
-      name: String(name ?? apiName.replace(/^DA_/i, '').replace(/^TFT(?:Set)?\\d*_?/i, '').replace(/\\d+$/, '').replace(/[_-]+/g, ' ')),
+      name: String(name ?? apiName.replace(/^DA_/i, '').replace(/^TFT(?:Set)?\d*_?/i, '').replace(/\d+$/, '').replace(/[_-]+/g, ' ')),
       ...(typeof image === 'string' && image ? { image } : {}),
     }
   }).filter((unit: CompOptionUnit) => unit.name && unit.name !== 'unknown')

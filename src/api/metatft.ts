@@ -71,6 +71,19 @@ export async function fetchTftCatalog() {
       const items: Item[] = Object.values(itemsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), image: ddragonImage(version, entry.image, true) }))
       const traits: Trait[] = Object.values(traitsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), image: ddragonImage(version, entry.image, true) }))
       const augments: Augment[] = Object.values(augmentsData?.data ?? {}).map((entry: any) => ({ apiName: String(entry.id), name: String(entry.name), description: String(entry.description ?? ''), image: ddragonImage(version, entry.image, true) }))
+      championCatalog = new Map<string, Champion>()
+      for (const champion of champions) {
+        championCatalog.set(champion.apiName, champion)
+        const key = normalizeTftId(champion.apiName)
+        if (key && !championCatalog.has(key)) championCatalog.set(key, champion)
+      }
+      itemCatalog = new Map<string, Item>()
+      for (const item of items) {
+        itemCatalog.set(item.apiName, item)
+        const key = normalizeTftId(item.apiName)
+        if (key && !itemCatalog.has(key)) itemCatalog.set(key, item)
+      }
+      setAugmentCatalog(augments)
       return { version, champions, items, traits, augments }
     })().catch(error => { riotCatalogRequest = null; throw error })
   }

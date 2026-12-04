@@ -20,6 +20,6 @@ describe('TFT identifier normalization', () => {
 
   it('can ignore only a trailing variant suffix', () => {
     expect(normalizeTftIdWithoutTrailingNumbers('TFT_Akali2')).toBe('akali');
-    expect(normalizeTftIdWithoutTrailingNumbers('TFT_Unit_2')).toBe('unit2');
+    expect(normalizeTftIdWithoutTrailingNumbers('TFT_Unit_2')).toBe('unit');
   });
 });

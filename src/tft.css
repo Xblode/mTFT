@@ -274,6 +274,8 @@
   display:none;
   background:transparent;
 }
-@media(max-width:1050px){
-  .tft-toolbar-select{flex:1 1 100%;max-width:none;order:8}
+@media(max-width:760px){
+  .tft-toolbar-select{min-width:120px;max-width:150px}
 }
+.tft-config-toolbar .tft-toolbar-actions .btn{background:#232220}
+.tft-config-toolbar .tft-toolbar-actions .btn:hover{background:#2b2a28}

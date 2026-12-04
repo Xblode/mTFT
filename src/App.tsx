@@ -61,7 +61,7 @@ function ChampionStrip({ comp, itemDisplayMode, itemCategory, carriesOnly, carri
   const orderedUnits = [...comp.units].sort((a, b) => carriesFirst && mainHolders.has(a.apiName) !== mainHolders.has(b.apiName)
     ? Number(mainHolders.has(b.apiName)) - Number(mainHolders.has(a.apiName))
     : 0)
-  const visibleUnits = carriesOnly ? orderedUnits.filter(unit => mainHolders.has(unit.apiName)) : orderedUnits
+  const visibleUnits = carriesOnly && details ? orderedUnits.filter(unit => mainHolders.has(unit.apiName)) : orderedUnits
   return (
     <span className="tft-champions-column" ref={stripRef}>
       <span className="tft-traits">
@@ -74,7 +74,7 @@ function ChampionStrip({ comp, itemDisplayMode, itemCategory, carriesOnly, carri
       </span>
       <span className="tft-units">
         {visibleUnits.map(unit => {
-          const displayedItems = getDisplayedItems(details, unit.apiName, comp.units, itemDisplayMode, itemCategory)
+          const displayedItems = getDisplayedItems(details, unit.apiName, itemDisplayMode, itemCategory)
           const unitStats = details?.unit_stats?.find(stat => stat.unit === unit.apiName || normalizeOptionKey(stat.unit) === normalizeOptionKey(unit.apiName))
           const starTarget = [...(unitStats?.tiers ?? [])].sort((a, b) => Number(b.pcnt ?? 0) - Number(a.pcnt ?? 0))[0]
           return (

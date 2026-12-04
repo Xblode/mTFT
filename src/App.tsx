@@ -5,14 +5,14 @@ import { Button } from './components/ui/atoms/Button'
 import { Badge } from './components/ui/atoms/Badge'
 import { Ico } from './Ico'
 import { tip } from './components/ui/molecules/Tooltip'
-import { PopCharacter, getDisplayedItems, type ItemDisplayMode } from './components/Features/Comps/popCharacter'
+import { PopCharacter, getDisplayedItems, getMainItemHolders, type ItemCategory, type ItemDisplayMode } from './components/Features/Comps/popCharacter'
 
 type ApiState = 'loading' | 'ready' | 'error' | 'empty'
 
 
-type ChampionStripProps = { comp: Comp; itemDisplayMode: ItemDisplayMode }
+type ChampionStripProps = { comp: Comp; itemDisplayMode: ItemDisplayMode; itemCategory: ItemCategory; carriesOnly: boolean; carriesFirst: boolean }
 
-function ChampionStrip({ comp, itemDisplayMode }: ChampionStripProps) {
+function ChampionStrip({ comp, itemDisplayMode, itemCategory, carriesOnly, carriesFirst }: ChampionStripProps) {
   const stripRef = useRef<HTMLSpanElement>(null)
   const [details, setDetails] = useState<CompDetails | null>(null)
   const [loading, setLoading] = useState(false)
@@ -57,6 +57,11 @@ function ChampionStrip({ comp, itemDisplayMode }: ChampionStripProps) {
   const traits = comp.traitItems?.length
     ? comp.traitItems
     : comp.traits.map(name => ({ apiName: name, name, image: undefined as string | undefined }))
+  const mainHolders = getMainItemHolders(details, comp.units)
+  const orderedUnits = [...comp.units].sort((a, b) => carriesFirst && mainHolders.has(a.apiName) !== mainHolders.has(b.apiName)
+    ? Number(mainHolders.has(b.apiName)) - Number(mainHolders.has(a.apiName))
+    : 0)
+  const visibleUnits = carriesOnly && details ? orderedUnits.filter(unit => mainHolders.has(unit.apiName)) : orderedUnits
   return (
     <span className="tft-champions-column" ref={stripRef}>
       <span className="tft-traits">
@@ -68,13 +73,16 @@ function ChampionStrip({ comp, itemDisplayMode }: ChampionStripProps) {
         ))}
       </span>
       <span className="tft-units">
-        {comp.units.map(unit => {
-          const displayedItems = getDisplayedItems(details, unit.apiName, comp.units, itemDisplayMode)
+        {visibleUnits.map(unit => {
+          const displayedItems = getDisplayedItems(details, unit.apiName, itemDisplayMode, itemCategory)
+          const unitStats = details?.unit_stats?.find(stat => stat.unit === unit.apiName || normalizeOptionKey(stat.unit) === normalizeOptionKey(unit.apiName))
+          const starTarget = [...(unitStats?.tiers ?? [])].sort((a, b) => Number(b.pcnt ?? 0) - Number(a.pcnt ?? 0))[0]
           return (
             <PopCharacter unit={unit} details={details} roster={comp.units} key={unit.apiName}>
               <span className="tft-champion-card">
-                <span className="tft-champion-portrait-frame">
+                <span className={'tft-champion-portrait-frame cost-' + (unit.cost ?? 0)}>
                   <span className="tft-champion-fallback">{unit.name.slice(0, 1)}</span>
+                  {starTarget && Number(starTarget.tier) >= 2 && Number(starTarget.pcnt) > 0.01 && <span className="tft-champion-stars">{starTarget.tier}★</span>}
                   {unit.image && <img className="tft-champion-portrait" src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
                   {displayedItems.items.length > 0 && (
                     <span className="tft-champion-items" aria-label="Objets du champion">
@@ -221,7 +229,7 @@ function getEarlyOptionBoards(details: CompDetails | undefined, comp: Comp) {
     if (board.level < 4 || board.level > 7) continue
     unique.set(board.id, board)
   }
-  return [...unique.values()].sort((a, b) => a.level - b.level || (b.count ?? 0) - (a.count ?? 0))
+  return [...unique.values()].sort((a, b) => a.level - b.level || (b.score ?? 0) - (a.score ?? 0) || (b.count ?? 0) - (a.count ?? 0))
 }
 
 function getLevelOptionBoards(details: CompDetails | undefined, comp: Comp, level: number) {
@@ -321,10 +329,11 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
           </div>
           <div className="tft-early-board-list">
             {[4, 5, 6, 7].map(level => {
-              const boards = earlyBoards.filter(entry => entry.level === level).slice(0, 5)
+              const boards = earlyBoards.filter(entry => entry.level === level).slice(0, 1)
+              const optionLabel = level === 4 ? 'Option pour niveau 4' : 'Option 1 pour niveau ' + level
               return (
                 <div id={comp.id + '-early-level-' + level} key={level}>
-                  {boards.length > 0 ? boards.map((board, index) => renderBoard(board, 'Option ' + (index + 1))) : (
+                  {boards.length > 0 ? boards.map(board => renderBoard(board, optionLabel)) : (
                     <div className={focusedEarlyLevel === level ? 'tft-option-row tft-option-row-missing is-focused' : 'tft-option-row tft-option-row-missing'}>
                       <div className="tft-option-board-main">
                         <div className="tft-option-level">Niveau {level}</div>
@@ -1007,6 +1016,9 @@ function App() {
   const [rankPreset, setRankPreset] = useState('PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER')
   const [catalogue, setCatalogue] = useState<'communitydragon' | 'local'>('communitydragon')
   const [itemDisplayMode, setItemDisplayMode] = useState<ItemDisplayMode>('recommended')
+  const [itemCategory, setItemCategory] = useState<ItemCategory>('normal')
+  const [carriesOnly, setCarriesOnly] = useState(false)
+  const [carriesFirst, setCarriesFirst] = useState(false)
   const [settingsAction, setSettingsAction] = useState('')
   const [situational, setSituational] = useState(true)
   const [minGames, setMinGames] = useState('0')
@@ -1209,8 +1221,11 @@ function App() {
           <label className="tft-filter-select"><span className="sr-only">Période</span><select value={days} onChange={e => setDays(e.target.value)} {...tip('Période des statistiques')}><option value="3">Les 3 derniers jours</option><option value="7">Les 7 derniers jours</option><option value="14">Les 14 derniers jours</option><option value="30">Les 30 derniers jours</option></select></label>
           <label className="tft-filter-select"><span className="sr-only">Rang</span><select value={rankPreset} onChange={e => setRankPreset(e.target.value)} {...tip('Filtrer par rang')}><option value="GOLD,PLATINUM,EMERALD">Or, Platine, Émeraude</option><option value="PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER">Platine et supérieur</option><option value="IRON,BRONZE,SILVER,GOLD,PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER">Tous les rangs</option></select></label>
           <label className="tft-filter-select"><span className="sr-only">Catalogue</span><select value={catalogue} onChange={e => setCatalogue(e.target.value as 'communitydragon' | 'local')} {...tip('Choisir le catalogue des champions, traits et objets')}><option value="communitydragon">CommunityDragon</option><option value="local">Catalogue local</option></select></label>
-          <label className="tft-filter-select"><span className="sr-only">Affichage des objets</span><select value={itemDisplayMode} onChange={e => setItemDisplayMode(e.target.value as ItemDisplayMode)} {...tip('Choisir les objets affichés sur les champions')}><option value="recommended">Objets recommandés</option><option value="carries">Porteurs principaux</option><option value="best">Meilleurs placements</option><option value="all">Objets populaires</option><option value="none">Masquer les objets</option></select></label>
+          <label className="tft-filter-select"><span className="sr-only">Affichage des objets</span><select value={itemDisplayMode} onChange={e => setItemDisplayMode(e.target.value as ItemDisplayMode)} {...tip('Choisir les objets affichés sur les champions')}><option value="recommended">Objets recommandés</option><option value="best">Meilleurs placements</option><option value="all">Objets populaires</option><option value="none">Masquer les objets</option></select></label>
+          <label className="tft-filter-select"><span className="sr-only">Type d’objet</span><select value={itemCategory} onChange={e => setItemCategory(e.target.value as ItemCategory)} {...tip('Filtrer les objets par catégorie')}><option value="normal">Normal</option><option value="radiant">Radiant</option><option value="artifact">Artéfacts</option><option value="emblem">Emblèmes recommandés</option></select></label>
           <button className={showExtraFilters ? 'tft-filter-add is-active' : 'tft-filter-add'} type="button" aria-expanded={showExtraFilters} onClick={() => setShowExtraFilters(value => !value)} {...tip('Afficher les filtres avancés')}><Ico name="plus" /></button>
+          <button className={carriesOnly ? 'tft-filter-toggle is-active' : 'tft-filter-toggle'} type="button" aria-pressed={carriesOnly} onClick={() => setCarriesOnly(value => !value)} {...tip('Afficher uniquement les 3 porteurs principaux et les 2 tanks')} >Porteurs principaux</button>
+          <button className={carriesFirst ? 'tft-filter-toggle is-active' : 'tft-filter-toggle'} type="button" aria-pressed={carriesFirst} onClick={() => setCarriesFirst(value => !value)} {...tip('Placer les porteurs principaux en premier dans la composition')}>Porteurs en premier</button>
           <span className="tft-filter-status"><span className={state === 'ready' ? 'status-dot ok' : 'status-dot'} />{state === 'ready' ? 'À jour' : state === 'loading' ? 'Chargement…' : state === 'error' ? 'Erreur' : '—'}</span>
         </div>
         {showExtraFilters && <div className="tft-extra-filters">
@@ -1220,7 +1235,7 @@ function App() {
         </div>}
         <div className="tft-comps-settings">
           <div className="tft-situational-wrap"><button type="button" className={situational ? 'tft-situational is-active' : 'tft-situational'} onClick={() => setSituational(value => !value)} aria-pressed={situational} {...tip('Inclure les compositions situationnelles')}>Situationnel <Ico name={situational ? 'check' : 'x'} /></button></div>
-          <div className="tft-sort-control"><span>Trier :</span><select className="tft-select" value={sort} onChange={e => setSort(e.target.value)} {...tip('Trier les compositions')}><option value="placement">Avg Placement</option><option value="top4">Top 4</option><option value="winrate">Top 1</option><option value="games">Parties</option><option value="pickrate">Pick rate</option></select></div>
+          <div className="tft-sort-control"><span>Trier :</span><select className="tft-select" value={sort} onChange={e => setSort(e.target.value)} {...tip('Trier les compositions')}><option value="placement">Avg Placement</option><option value="top4">Top 4</option><option value="pickrate">Taux de sélection</option><option value="winrate">Taux de victoire</option></select></div>
           <div className="tft-sort-direction" role="group" aria-label="Sens du tri">
             <button type="button" aria-pressed={ascending} className={ascending ? 'is-active' : ''} onClick={() => setAscending(true)} {...tip('Ordre croissant')}><Ico name="up" /></button>
             <button type="button" aria-pressed={!ascending} className={!ascending ? 'is-active' : ''} onClick={() => setAscending(false)} {...tip('Ordre décroissant')}><Ico name="down" /></button>
@@ -1236,6 +1251,9 @@ function App() {
                 setRankPreset('PLATINUM,EMERALD,DIAMOND,MASTER,GRANDMASTER,CHALLENGER')
                 setCatalogue('communitydragon')
                 setItemDisplayMode('recommended')
+                setItemCategory('normal')
+                setCarriesOnly(false)
+                setCarriesFirst(false)
                 setSituational(true)
                 setMinGames('0')
                 setUnitCount('all')
@@ -1261,7 +1279,7 @@ function App() {
       </section>
 
       <div className="tft-list-head">
-        <span>#</span><span>Composition</span><span>Champions</span><span>Placement</span><span>Top 4</span><span>Parties</span><span />
+        <span>#</span><span>Composition</span><span>Champions</span><span>Placement</span><span>Top 4</span><span>Taux de sélection</span><span>Taux de victoire</span><span />
       </div>
 
       <section className="tft-results">
@@ -1276,13 +1294,15 @@ function App() {
               <button className="tft-comp-main" type="button" onClick={() => void toggleComp(comp)} aria-expanded={expanded === comp.id}>
                 <span className="tft-rank">{String(index + 1).padStart(2, '0')}</span>
                 <span className="tft-comp-title">
+                  {comp.tier && <span className={'tft-comp-tier tier-' + comp.tier.toLowerCase()}>{comp.tier}</span>}
                   <span className="tft-comp-name">{comp.name}</span>
                   <span className="tft-comp-subtitle">{comp.units.length} champions · {comp.games.toLocaleString('fr-FR')} parties analysées</span>
                 </span>
-                <ChampionStrip comp={comp} itemDisplayMode={itemDisplayMode} />
+                <ChampionStrip comp={comp} itemDisplayMode={itemDisplayMode} itemCategory={itemCategory} carriesOnly={carriesOnly} carriesFirst={carriesFirst} />
                 <span className="tft-metric"><span>AVG</span><strong>{comp.avgPlacement.toFixed(2)}</strong></span>
                 <span className="tft-metric"><span>TOP 4</span><strong>{comp.topFour != null ? `${(comp.topFour * 100).toFixed(1)} %` : '—'}</strong></span>
-                <span className="tft-metric"><span>PARTIES</span><strong>{comp.games.toLocaleString('fr-FR')}</strong></span>
+                <span className="tft-metric"><span>PICK RATE</span><strong>{formatPercent(comp.pickRate)}</strong></span>
+                <span className="tft-metric"><span>WIN RATE</span><strong>{formatPercent(comp.winRate)}</strong></span>
                 <span className="tft-expand"><Ico name="chev" /></span>
               </button>
 

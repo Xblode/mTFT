@@ -18,22 +18,28 @@
 .tft-select:focus{border-color:var(--sel-line)}
 .tft-toolbar-meta{display:flex;align-items:center;gap:6px;color:var(--t3);font-size:var(--fs-xs);white-space:nowrap}
 .tft-status{display:flex;align-items:center;gap:7px;margin-left:auto;color:var(--t3);font-size:var(--fs-xs);white-space:nowrap}
-.tft-list-head{display:grid;grid-template-columns:32px minmax(150px,210px) minmax(220px,1fr) 82px 82px 88px 24px;align-items:center;gap:10px;height:32px;padding:0 16px;background:var(--c1);border-bottom:1px solid var(--line);color:var(--t3);font-size:var(--fs-xs);font-weight:500}
+.tft-list-head{display:grid;grid-template-columns:32px minmax(150px,210px) minmax(220px,1fr) repeat(4,82px) 24px;align-items:center;gap:10px;height:32px;padding:0 16px;background:var(--c1);border-bottom:1px solid var(--line);color:var(--t3);font-size:var(--fs-xs);font-weight:500}
 .tft-results{flex:1;min-height:0;overflow:auto}
 .tft-comp{border-bottom:1px solid var(--line);background:var(--bg-content)}
 .tft-comp:hover,.tft-comp.is-expanded{background:var(--c3)}
-.tft-comp-main{width:100%;min-height:58px;display:grid;grid-template-columns:32px minmax(150px,210px) minmax(220px,1fr) 82px 82px 88px 24px;align-items:center;gap:10px;padding:7px 16px;text-align:left;color:var(--t1)}
+.tft-comp-main{width:100%;min-height:58px;display:grid;grid-template-columns:32px minmax(150px,210px) minmax(220px,1fr) repeat(4,82px) 24px;align-items:center;gap:10px;padding:7px 16px;text-align:left;color:var(--t1)}
 .tft-rank{color:var(--t3);font-family:var(--font-mono);font-size:var(--fs-sm)}
-.tft-comp-title{min-width:0;display:flex;flex-direction:column;gap:3px}
+.tft-comp-title{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.tft-comp-tier{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:18px;padding:0 5px;border:1px solid var(--line2);border-radius:3px;background:var(--c2);color:var(--t1);font-size:10px;font-weight:700;line-height:1}
+.tft-comp-tier.tier-s{border-color:#d6ad48;color:#f0c75e;background:#d6ad4818}
+.tft-comp-tier.tier-a{border-color:#54a87a;color:#70c996;background:#54a87a18}
+.tft-comp-tier.tier-b{border-color:#5b91c9;color:#80b8ee;background:#5b91c918}
+.tft-comp-tier.tier-c{border-color:#9b83bd;color:#bba2dc;background:#9b83bd18}
+.tft-comp-tier.tier-d{border-color:#9b7777;color:#c48b8b;background:#9b777718}
 .tft-comp-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--fs-md);font-weight:500;color:var(--t1)}
 .tft-traits{display:flex;gap:4px;overflow:hidden}
 .tft-trait{display:inline-flex;align-items:center;gap:4px;padding:1px 5px;border-radius:var(--r-tag);background:var(--c1);color:var(--t3);font-size:var(--fs-xs);white-space:nowrap;min-width:0}.tft-trait img{width:15px;height:15px;flex:none;object-fit:contain}
 .tft-units{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden}
 .tft-unit{position:relative;flex:none;width:30px;height:30px;overflow:hidden;border-radius:var(--r-tag);border:1px solid var(--line2);background:var(--c1);display:grid;place-items:center;color:var(--t2);font-size:var(--fs-xs)}.tft-unit>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tft-unit-fallback{position:relative;z-index:0}
 .tft-unit-cost{position:absolute;right:-4px;bottom:-4px;min-width:13px;height:13px;padding:0 2px;border-radius:4px;background:var(--c4);border:1px solid var(--c2);color:var(--t1);font-size:9px;line-height:11px;text-align:center}
-.tft-metric{display:flex;flex-direction:column;gap:2px}
+.tft-metric{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
 .tft-metric span{font-size:var(--fs-xs);color:var(--t3)}
-.tft-metric strong{font-size:var(--fs-md);font-weight:500;color:var(--t1)}
+.tft-metric strong{font-size:var(--fs-lg);font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums}
 .tft-expand{display:grid;place-items:center;color:var(--t3);transition:transform var(--d1) var(--ease)}
 .tft-comp.is-expanded .tft-expand{transform:rotate(180deg);color:var(--t1)}
 .tft-details{padding:12px 16px 16px 58px;border-top:1px solid var(--line);background:var(--c1)}
@@ -81,6 +87,12 @@
 .tft-champion-portrait-frame{position:relative;display:grid;place-items:center;width:clamp(72px,6.1vw,98px);aspect-ratio:1;flex:none;overflow:visible;border:1px solid var(--line2);border-radius:var(--r-ctl);background:var(--c1);box-shadow:0 2px 8px #00000020}
 .tft-champion-fallback{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;color:var(--t2);font-size:var(--fs-lg);font-weight:600}
 .tft-champion-portrait{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.tft-champion-portrait-frame.cost-1{border:2px solid #b8bdc6}
+.tft-champion-portrait-frame.cost-2{border:2px solid #46b879}
+.tft-champion-portrait-frame.cost-3{border:2px solid #438ee8}
+.tft-champion-portrait-frame.cost-4{border:2px solid #d875b7}
+.tft-champion-portrait-frame.cost-5{border:2px solid #e6bd4b}
+.tft-champion-stars{position:absolute;z-index:3;top:-9px;left:50%;transform:translateX(-50%);padding:1px 5px;border:1px solid #d6ad48;border-radius:3px;background:#24201a;color:#f4d36d;font-size:10px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 1px 4px #0008}
 .tft-champion-items{position:absolute;z-index:2;left:50%;bottom:-12px;display:flex;align-items:center;justify-content:center;transform:translateX(-50%);white-space:nowrap}
 .tft-champion-item{position:relative;display:grid;place-items:center;width:29px;height:29px;margin-left:-5px;overflow:hidden;border:2px solid var(--c1);border-radius:7px;background:var(--c3);color:var(--t2);font-size:var(--fs-xs);box-shadow:0 1px 5px #00000055}
 .tft-champion-item:first-child{margin-left:0}
@@ -178,7 +190,8 @@
 .tft-filter-select{position:relative;min-width:0}
 .tft-filter-select select,.tft-sort-control select,.tft-extra-filters select{height:32px;max-width:100%;padding:0 26px 0 10px;border:1px solid var(--line);border-radius:var(--r-tag);background:var(--bg-content);color:var(--t2);font:inherit;font-size:var(--fs-xs);cursor:pointer}
 .tft-filter-select select:hover,.tft-sort-control select:hover,.tft-extra-filters select:hover{border-color:var(--line2);color:var(--t1)}
-.tft-filter-add,.tft-icon-button,.tft-sort-direction button{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--line);border-radius:var(--r-tag);background:var(--bg-content);color:var(--t2);cursor:pointer}
+.tft-filter-add,.tft-icon-button,.tft-sort-direction button,.tft-filter-toggle{display:grid;place-items:center;min-width:32px;height:32px;padding:0 9px;flex:none;border:1px solid var(--line);border-radius:var(--r-tag);background:var(--bg-content);color:var(--t2);font:inherit;font-size:var(--fs-xs);white-space:nowrap;cursor:pointer}
+.tft-filter-toggle.is-active{border-color:var(--line2);background:var(--c2);color:var(--t1)}
 .tft-filter-add:hover,.tft-icon-button:hover,.tft-sort-direction button:hover,.tft-sort-direction button.is-active{border-color:var(--line2);background:var(--c2);color:var(--t1)}
 .tft-filter-add .ico,.tft-icon-button .ico{width:16px;height:16px}
 .tft-filter-status{display:flex;align-items:center;gap:7px;margin-left:auto;padding:0 6px;color:var(--t3);font-size:var(--fs-xs);white-space:nowrap}
@@ -365,6 +378,10 @@
 .pop-character-item{display:flex;align-items:center;gap:7px;min-width:0;padding:5px;border:1px solid #393939;border-radius:4px;background:#242424}
 .pop-character-item img{width:30px;height:30px;flex:none;object-fit:cover;border:1px solid #484848;border-radius:3px;background:#111}
 .pop-character-item small{overflow:hidden;color:#dedede;font-size:10px;line-height:1.25;text-overflow:ellipsis}
+.pop-character-item.is-icon-only{justify-content:center;padding:3px}
+.pop-character-item.is-icon-only img{width:34px;height:34px}
+.pop-character-item.is-icon-only small{display:none}
+.pop-character-items{display:flex;flex-wrap:wrap;gap:5px}
 .pop-character-ability{margin-top:10px;padding-top:10px;border-top:1px solid #383838}
 .pop-character-ability .pop-character-section-title{margin-bottom:4px;color:#ededed;text-transform:none;font-size:11px}
 .pop-character-ability p{margin:0;color:#b3b3b3;font-size:11px;line-height:1.5}

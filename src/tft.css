@@ -279,3 +279,46 @@
 }
 .tft-config-toolbar .tft-toolbar-actions .btn{background:#232220}
 .tft-config-toolbar .tft-toolbar-actions .btn:hover{background:#2b2a28}
+
+
+/* Options & Quick Start: left-side early boards and level tabs. */
+.tft-options-board{padding:0;overflow:hidden}
+.tft-options-board>.tft-section-heading{padding:13px 14px 0}
+.tft-comp-options{min-width:0}
+.tft-comp-option-tabs{display:flex;align-items:stretch;min-height:44px;gap:0;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+.tft-comp-option-tab{position:relative;display:flex;align-items:center;justify-content:center;flex:none;min-height:44px;padding:0 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--t3);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;cursor:pointer}
+.tft-comp-option-tab:hover{color:var(--t1);background:var(--c2)}
+.tft-comp-option-tab.is-active{border-bottom-color:var(--sel-line);color:var(--t1);background:var(--bg-content)}
+.tft-comp-option-content{padding:12px 14px 14px}
+.tft-early-levels{display:flex;align-items:center;gap:6px;margin-bottom:12px;overflow-x:auto}
+.tft-early-level{height:27px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-tag);background:var(--bg-content);color:var(--t3);font-size:var(--fs-xs);white-space:nowrap;cursor:pointer}
+.tft-early-level:hover,.tft-early-level.is-active{border-color:var(--sel-line);background:var(--c2);color:var(--t1)}
+.tft-early-board-list{display:flex;flex-direction:column;gap:8px}
+.tft-option-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;padding:10px 11px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--bg-content);transition:border-color var(--d1) var(--ease),background var(--d1) var(--ease)}
+.tft-option-row.is-focused{border-color:var(--sel-line);background:var(--c2)}
+.tft-option-board-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.tft-option-level{flex:none;min-width:58px;color:var(--t2);font-size:var(--fs-xs);font-weight:600}
+.tft-option-units{display:flex;align-items:flex-start;gap:8px;min-width:0;flex-wrap:wrap}
+.tft-option-unit{display:flex;flex-direction:column;align-items:center;gap:3px;width:48px;min-width:0;color:var(--t2);font-size:10px;text-align:center}
+.tft-option-unit>span{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tft-option-unit-portrait{position:relative;display:grid;place-items:center;width:40px;height:40px;overflow:hidden;border:1px solid var(--line2);border-radius:var(--r-tag);background:var(--c2);color:var(--t2);font-size:var(--fs-xs);font-weight:600}
+.tft-option-unit-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tft-option-rate{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:3px;min-width:94px;padding-left:9px;border-left:1px solid var(--line)}
+.tft-option-rate strong{color:var(--t1);font-size:var(--fs-md);font-weight:600;font-variant-numeric:tabular-nums}
+.tft-option-rate span{max-width:108px;color:var(--t3);font-size:10px;line-height:1.3;text-align:right}
+.tft-option-content-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.tft-option-content-heading strong{color:var(--t1);font-size:var(--fs-sm);font-weight:600}
+.tft-option-content-heading span{color:var(--t3);font-size:var(--fs-xs)}
+.tft-option-empty{display:flex;align-items:center;min-height:90px;padding:14px;border:1px dashed var(--line2);border-radius:var(--r-ctl);color:var(--t3);font-size:var(--fs-xs);line-height:1.55}
+@media(max-width:760px){
+  .tft-options-board>.tft-section-heading{padding:11px 11px 0}
+  .tft-comp-option-tabs{padding:0 6px}
+  .tft-comp-option-tab{padding:0 10px}
+  .tft-comp-option-content{padding:10px}
+  .tft-option-row{align-items:flex-start;gap:8px;padding:9px}
+  .tft-option-board-main{align-items:flex-start;flex-direction:column;gap:8px}
+  .tft-option-units{gap:6px}
+  .tft-option-unit{width:43px}
+  .tft-option-unit-portrait{width:36px;height:36px}
+  .tft-option-rate{min-width:80px;padding-left:7px}
+}

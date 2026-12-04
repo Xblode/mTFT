@@ -111,6 +111,259 @@ function ChampionStrip({ comp }: ChampionStripProps) {
 }
 
 
+
+type CompOptionUnit = { apiName: string; name: string; image?: string }
+type CompOptionBoard = { id: string; level: number; units: CompOptionUnit[]; roundWinRate?: number }
+
+function normalizeOptionKey(value: unknown) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/^da_/, '')
+    .replace(/^tft(?:set)?\\d*_?/, '')
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/\\d+$/, '')
+}
+
+function optionField(record: any, keys: string[]) {
+  for (const key of keys) {
+    if (record?.[key] != null) return record[key]
+  }
+  return undefined
+}
+
+function optionLevel(value: unknown, fallback?: number): number | undefined {
+  const match = String(value ?? '').match(/(?:level|lvl|niveau)?[ _-]*([4-9]|10)(?:$|[^0-9])/i)
+  const parsed = Number(match?.[1] ?? value)
+  return parsed >= 4 && parsed <= 10 ? parsed : fallback
+}
+
+function optionUnits(raw: any, comp: Comp): CompOptionUnit[] {
+  const entries = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(/[,&|]/).map(value => value.trim()).filter(Boolean)
+      : raw && typeof raw === 'object'
+        ? Object.values(raw)
+        : []
+  return entries.map((entry: any) => {
+    const id = typeof entry === 'string'
+      ? entry
+      : optionField(entry, ['apiName', 'api_name', 'characterName', 'character_name', 'unit', 'champion', 'id', 'name'])
+    const matched = comp.units.find(unit =>
+      unit.apiName === String(id ?? '') ||
+      normalizeOptionKey(unit.apiName) === normalizeOptionKey(id) ||
+      normalizeOptionKey(unit.name) === normalizeOptionKey(id)
+    )
+    const name = typeof entry === 'object' && entry !== null
+      ? optionField(entry, ['name', 'displayName', 'display_name', 'localizedName']) ?? matched?.name
+      : matched?.name
+    const image = typeof entry === 'object' && entry !== null
+      ? optionField(entry, ['image', 'icon', 'squareIcon', 'square_icon', 'portrait']) ?? matched?.image
+      : matched?.image
+    const apiName = String(id ?? matched?.apiName ?? name ?? 'unknown')
+    return {
+      apiName,
+      name: String(name ?? apiName.replace(/^DA_/i, '').replace(/^TFT(?:Set)?\\d*_?/i, '').replace(/\\d+$/, '').replace(/[_-]+/g, ' ')),
+      ...(typeof image === 'string' && image ? { image } : {}),
+    }
+  }).filter((unit: CompOptionUnit) => unit.name && unit.name !== 'unknown')
+}
+
+function readBoardWinRate(entry: any): number | undefined {
+  const raw = optionField(entry, [
+    'round_win_rate', 'roundWinRate', 'round_winrate', 'roundWinrate',
+    'win_rate_per_round', 'winRatePerRound', 'winrate_per_round',
+    'win_rate_by_round', 'winRateByRound', 'winrate_by_round',
+  ])
+  if (raw == null) return undefined
+  const value = typeof raw === 'string' ? Number.parseFloat(raw.replace('%', '')) : Number(raw)
+  if (!Number.isFinite(value)) return undefined
+  return value <= 1 ? value * 100 : value
+}
+
+function collectOptionBoards(source: any, comp: Comp, inheritedLevel?: number, depth = 0): CompOptionBoard[] {
+  if (depth > 5 || source == null) return []
+  if (Array.isArray(source)) {
+    if (source.length && source.every(entry => typeof entry === 'string') && inheritedLevel != null) {
+      const units = optionUnits(source, comp)
+      return units.length ? [{
+        id: inheritedLevel + '-' + units.map(unit => unit.apiName).join('-'),
+        level: inheritedLevel,
+        units,
+      }] : []
+    }
+    return source.flatMap(entry => collectOptionBoards(entry, comp, inheritedLevel, depth + 1))
+  }
+  if (typeof source !== 'object') return []
+
+  const level = optionLevel(optionField(source, ['level', 'lvl', 'niveau', 'unit_count', 'unitCount', 'board_level']), inheritedLevel)
+  const rawUnits = optionField(source, ['units', 'champions', 'board', 'composition', 'comp_units', 'compUnits', 'units_string'])
+  if (rawUnits != null) {
+    const units = optionUnits(rawUnits, comp)
+    const inferredLevel = level ?? (units.length >= 4 && units.length <= 10 ? units.length : undefined)
+    if (units.length && inferredLevel != null) {
+      return [{
+        id: String(optionField(source, ['id', 'key', 'board_id', 'boardId']) ?? inferredLevel + '-' + units.map(unit => unit.apiName).join('-')),
+        level: inferredLevel,
+        units,
+        roundWinRate: readBoardWinRate(source),
+      }]
+    }
+  }
+
+  return Object.entries(source).flatMap(([key, value]) => {
+    const keyedLevel = optionLevel(key, level)
+    if (value && typeof value === 'object') return collectOptionBoards(value, comp, keyedLevel, depth + 1)
+    return []
+  })
+}
+
+function getEarlyOptionBoards(details: CompDetails | undefined, comp: Comp) {
+  const source = optionField(details, [
+    'early_options', 'earlyOptions', 'early_game_options', 'earlyGameOptions',
+    'early_boards', 'earlyBoards', 'early_game', 'earlyGame',
+    'early_comps', 'earlyComps', 'early_compositions', 'earlyCompositions',
+  ])
+  const unique = new Map<string, CompOptionBoard>()
+  for (const board of collectOptionBoards(source, comp)) {
+    if (board.level < 4 || board.level > 7) continue
+    unique.set(board.id, board)
+  }
+  return [...unique.values()].sort((a, b) => a.level - b.level)
+}
+
+function getLevelOptionBoards(details: CompDetails | undefined, comp: Comp, level: number) {
+  const source = optionField(details, [
+    'options_by_level', 'optionsByLevel', 'boards_by_level', 'boardsByLevel',
+    'level_options', 'levelOptions', 'level_comps', 'levelComps',
+    'comp_options', 'compOptions',
+  ])
+  const matching = source && typeof source === 'object'
+    ? optionField(source, [String(level), 'level_' + level, 'level' + level, 'lvl' + level, 'lvl_' + level])
+    : undefined
+  const candidates = collectOptionBoards(matching ?? source, comp, level)
+    .filter(board => board.level === level)
+  const unique = new Map<string, CompOptionBoard>()
+  for (const board of candidates) unique.set(board.id, board)
+  return [...unique.values()].slice(0, 3)
+}
+
+type CompOptionsPanelProps = { comp: Comp; details: CompDetails | undefined }
+
+function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
+  const [active, setActive] = useState<'early' | '7' | '8' | '9' | '10' | 'custom'>('early')
+  const [focusedEarlyLevel, setFocusedEarlyLevel] = useState(4)
+  const earlyBoards = getEarlyOptionBoards(details, comp)
+  const levelBoards = active === '7' || active === '8' || active === '9' || active === '10'
+    ? getLevelOptionBoards(details, comp, Number(active))
+    : []
+  const tabs = [
+    { id: 'early' as const, label: 'Début de partie' },
+    { id: '7' as const, label: 'Niveau 7' },
+    { id: '8' as const, label: 'Niveau 8' },
+    { id: '9' as const, label: 'Niveau 9' },
+    { id: '10' as const, label: 'Niveau 10' },
+    { id: 'custom' as const, label: 'Personnalisé' },
+  ]
+
+  const renderBoard = (board: CompOptionBoard, label?: string) => (
+    <div className={board.level === focusedEarlyLevel && active === 'early' ? 'tft-option-row is-focused' : 'tft-option-row'} key={board.id}>
+      <div className="tft-option-board-main">
+        <div className="tft-option-level">{label ?? 'Niveau ' + board.level}</div>
+        <div className="tft-option-units">
+          {board.units.map(unit => (
+            <div className="tft-option-unit" key={unit.apiName}>
+              <div className="tft-option-unit-portrait">
+                <span>{unit.name.slice(0, 1)}</span>
+                {unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
+              </div>
+              <span>{unit.name}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="tft-option-rate">
+        <strong>{board.roundWinRate != null ? board.roundWinRate.toFixed(1) + ' %' : '—'}</strong>
+        <span>Taux de victoire par round</span>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="tft-comp-options">
+      <nav className="tft-comp-option-tabs" role="tablist" aria-label="Options de composition">
+        {tabs.map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active === tab.id}
+            className={active === tab.id ? 'tft-comp-option-tab is-active' : 'tft-comp-option-tab'}
+            onClick={() => setActive(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {active === 'early' && (
+        <div className="tft-comp-option-content">
+          <div className="tft-early-levels" role="group" aria-label="Niveaux de début de partie">
+            {[4, 5, 6, 7].map(level => (
+              <button
+                key={level}
+                type="button"
+                className={focusedEarlyLevel === level ? 'tft-early-level is-active' : 'tft-early-level'}
+                aria-pressed={focusedEarlyLevel === level}
+                onClick={() => {
+                  setFocusedEarlyLevel(level)
+                  document.getElementById(comp.id + '-early-level-' + level)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                }}
+              >
+                Niveau {level}
+              </button>
+            ))}
+          </div>
+          <div className="tft-early-board-list">
+            {earlyBoards.length > 0 ? earlyBoards.map(board => (
+              <div id={comp.id + '-early-level-' + board.level} key={board.id}>
+                {renderBoard(board)}
+              </div>
+            )) : (
+              <div className="tft-option-empty">
+                <span>Les compositions de début de partie (niveaux 4 à 7) ne sont pas présentes dans les données reçues pour cette composition.</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {(active === '7' || active === '8' || active === '9' || active === '10') && (
+        <div className="tft-comp-option-content">
+          <div className="tft-option-content-heading">
+            <strong>Les 3 meilleures options · Niveau {active}</strong>
+            <span>Compositions classées par MetaTFT</span>
+          </div>
+          {levelBoards.length > 0 ? (
+            <div className="tft-early-board-list">{levelBoards.map((board, index) => renderBoard(board, 'Option ' + (index + 1)))}</div>
+          ) : (
+            <div className="tft-option-empty">
+              <span>Les trois meilleures compositions de ce niveau seront affichées lorsque les données de boards par niveau seront raccordées.</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {active === 'custom' && (
+        <div className="tft-comp-option-content">
+          <div className="tft-option-empty"><span>La composition personnalisée sera ajoutée dans une prochaine étape.</span></div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+
 type CompDetailsTabsProps = {
   comp: Comp
   details: CompDetails | undefined
@@ -188,36 +441,7 @@ function CompDetailsTabs({ comp, details, loading, error }: CompDetailsTabsProps
                 <h3>Composition finale</h3>
                 <span>{comp.units.length} unités</span>
               </div>
-              <div className="tft-quick-board">
-                {comp.units.map(unit => {
-                  const bestItems = getUnitBestBuilds(details, unit.apiName)
-                    .flatMap(({ build }) => String(build.itemNames).split('&').filter(Boolean))
-                    .reduce<string[]>((all, id) => all.includes(id) ? all : [...all, id], [])
-                    .slice(0, 3)
-                  return (
-                    <div className="tft-quick-unit" key={unit.apiName}>
-                      <div className="tft-quick-unit-portrait">
-                        <span>{unit.name.slice(0, 1)}</span>
-                        {unit.image && <img src={unit.image} alt={unit.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
-                      </div>
-                      <div className="tft-quick-unit-items">
-                        {[0, 1, 2].map(index => {
-                          const item = bestItems[index] ? getItem(bestItems[index]) : undefined
-                          return (
-                            <span className="tft-quick-unit-item" key={index} title={item?.name ?? 'Pas d’objet recommandé'}>
-                              <span>·</span>
-                              {item?.image && <img src={item.image} alt={item.name} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />}
-                            </span>
-                          )
-                        })}
-                      </div>
-                      <strong>{unit.name}</strong>
-                      <small>{unit.cost != null ? unit.cost + ' PO' : '—'}</small>
-                    </div>
-                  )
-                })}
-              </div>
-              <p className="tft-section-note">Aperçu de la composition de référence. Adapte le positionnement aux adversaires de ton lobby.</p>
+              <CompOptionsPanel comp={comp} details={details} />
             </section>
 
             <div className="tft-quick-side">

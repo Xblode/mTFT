@@ -38,6 +38,7 @@ function asNumber(value: unknown): number | undefined {
 }
 
 let itemCatalog: Map<string, Item> = new Map()
+let championCatalog: Map<string, Champion> = new Map()
 const compDetailsRequests = new Map<string, Promise<CompDetails>>()
 
 export type CatalogSource = 'communitydragon' | 'local'
@@ -147,6 +148,7 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     addChampion(apiName, resolved)
     addChampion(champ.name, resolved)
   }
+  championCatalog = championMap
 
   const traitCatalog = new Map<string, Trait>()
   const addTrait = (key: unknown, value: Trait) => {
@@ -228,7 +230,7 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
     )
     const rawCompName = String(cluster?.name_string ?? '').trim()
     const compNameLooksLikeIds = !rawCompName ||
-      /(?:^|[\\s,|])(?:DA_|TFT(?:Set)?\\d*_)/i.test(rawCompName) ||
+      /(?:^|[\\s,|])(?:DA_|TFT(?:Set)?\d*_)/i.test(rawCompName) ||
       /_[A-Z0-9_]+/.test(rawCompName)
     const compName = compNameLooksLikeIds
       ? units.slice(0, 3).map(unit => unit.name).join(' · ')
@@ -280,6 +282,16 @@ export function fetchCompDetails(compId: string, clusterId: string): Promise<Com
     if (compDetailsRequests.get(key) === request) compDetailsRequests.delete(key)
   })
   return request
+}
+
+
+export function getChampion(apiName: string): Champion | undefined {
+  const normalized = apiName.toLowerCase()
+    .replace(/^da_/, '')
+    .replace(/^tft(?:set)?\d*_?/, '')
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/\d+$/, '')
+  return championCatalog.get(apiName) ?? championCatalog.get(normalized)
 }
 
 export function getItem(apiName: string): Item {

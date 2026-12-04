@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Comp, CompDetails, ItemBuildStat, UnitItemStat, fetchCompDetails, fetchCurrentComps, getItem } from './api/metatft'
+import { Comp, CompDetails, ItemBuildStat, UnitItemStat, fetchCompDetails, fetchCurrentComps, getChampion, getItem } from './api/metatft'
 import { LayoutShell } from './components/Layout/LayoutShell'
 import { Button } from './components/ui/atoms/Button'
 import { Badge } from './components/ui/atoms/Badge'
@@ -153,7 +153,7 @@ function optionUnits(raw: any, comp: Comp): CompOptionUnit[] {
       unit.apiName === String(id ?? '') ||
       normalizeOptionKey(unit.apiName) === normalizeOptionKey(id) ||
       normalizeOptionKey(unit.name) === normalizeOptionKey(id)
-    )
+    ) ?? getChampion(String(id ?? ''))
     const name = typeof entry === 'object' && entry !== null
       ? optionField(entry, ['name', 'displayName', 'display_name', 'localizedName']) ?? matched?.name
       : matched?.name

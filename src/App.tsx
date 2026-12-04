@@ -57,17 +57,6 @@ function ChampionStrip({ comp, itemDisplayMode }: ChampionStripProps) {
   const traits = comp.traitItems?.length
     ? comp.traitItems
     : comp.traits.map(name => ({ apiName: name, name, image: undefined as string | undefined }))
-  const finalLevels = Array.isArray(details?.final_levels) ? details.final_levels : []
-  const levelProgression = Array.isArray(details?.levels) ? details.levels : []
-  const compTrends = Array.isArray(details?.trends) ? details.trends : []
-  const compAugmentRecommendations = Array.isArray(compAugments?.augments) ? compAugments.augments : []
-  const observedAugments = (Array.isArray(details?.augments) ? details.augments : []).filter((entry: any) => typeof entry?.aug === 'string' && entry.aug.trim())
-  const matchupRows = (Array.isArray(details?.counters) ? details.counters : [])
-    .map((entry: any) => ({ ...entry, againstComp: comps.find(candidate => candidate.id === String(entry.against)) }))
-    .filter((entry: any) => entry.againstComp && entry.againstComp.id !== comp.id)
-    .sort((a: any, b: any) => Number(a.place_change ?? 0) - Number(b.place_change ?? 0))
-    .slice(0, 8)
-
   return (
     <span className="tft-champions-column" ref={stripRef}>
       <span className="tft-traits">
@@ -479,6 +468,16 @@ function CompDetailsTabs({ comp, details, loading, error, comps }: CompDetailsTa
   const traits = comp.traitItems?.length
     ? comp.traitItems
     : comp.traits.map(name => ({ apiName: name, name, image: undefined as string | undefined }))
+  const finalLevels = Array.isArray(details?.final_levels) ? details.final_levels : []
+  const levelProgression = Array.isArray(details?.levels) ? details.levels : []
+  const compTrends = Array.isArray(details?.trends) ? details.trends : []
+  const compAugmentRecommendations = Array.isArray(compAugments?.augments) ? compAugments.augments : []
+  const observedAugments = (Array.isArray(details?.augments) ? details.augments : []).filter((entry: any) => typeof entry?.aug === 'string' && entry.aug.trim())
+  const matchupRows = (Array.isArray(details?.counters) ? details.counters : [])
+    .map((entry: any) => ({ ...entry, againstComp: comps.find((candidate: Comp) => candidate.id === String(entry.against)) }))
+    .filter((entry: any) => entry.againstComp && entry.againstComp.id !== comp.id)
+    .sort((a: any, b: any) => Number(a.place_change ?? 0) - Number(b.place_change ?? 0))
+    .slice(0, 8)
 
   return (
     <div className="tft-details">
@@ -585,8 +584,9 @@ function CompDetailsTabs({ comp, details, loading, error, comps }: CompDetailsTa
                   <div className="tft-detail-body">
                     <div className="tft-detail-heading"><strong>{unit.name}</strong><small>{unit.cost != null ? unit.cost + ' PO' : '—'}</small></div>
                     {(() => {
-                      const placement = details.positioning?.units?.[unit.apiName]?.positions
-                        ?? Object.entries(details.positioning?.units ?? {}).find(([id]) => normalizeOptionKey(id) === normalizeOptionKey(unit.apiName))?.[1]?.positions
+                      const positionUnits = (details.positioning?.units ?? {}) as Record<string, { positions?: { cell: string; count: number }[] }>
+                      const placement = positionUnits[unit.apiName]?.positions
+                        ?? Object.entries(positionUnits).find(([id]) => normalizeOptionKey(id) === normalizeOptionKey(unit.apiName))?.[1]?.positions
                         ?? []
                       return placement.length > 0 ? <div className="tft-unit-positioning"><span>Cases les plus jouées</span><small>{placement.slice(0, 3).map((entry: any) => entry.cell.replace('cell_', 'Case ') + ' · ' + Number(entry.count ?? 0).toLocaleString('fr-FR')).join(' / ')}</small></div> : null
                     })()}

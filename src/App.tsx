@@ -286,7 +286,7 @@ function CompPositioningBoard({ comp, details }: { comp: Comp; details: CompDeta
                   const cell = row * 7 + column
                   const units = byCell.get(cell) ?? []
                   return (
-                    <div className={units.length ? 'tft-positioning-hex is-occupied' : 'tft-positioning-hex'} key={cell} title={units.map(entry => entry.unit.name + ' · ' + entry.count.toLocaleString('fr-FR') + ' parties').join('\n') || 'Case ' + (cell + 1)}>
+                    <div className={units.length ? 'tft-positioning-hex is-occupied' + (units.length > 1 ? ' is-multi' : '') : 'tft-positioning-hex'} key={cell} title={units.map(entry => entry.unit.name + ' · ' + entry.count.toLocaleString('fr-FR') + ' parties').join('\n') || 'Case ' + (cell + 1)}>
                       {units.map(entry => (
                         <span className="tft-positioning-unit" key={entry.unit.apiName}>
                           {entry.unit.image && <img src={entry.unit.image} alt="" loading="lazy" />}

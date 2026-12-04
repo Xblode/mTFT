@@ -1069,6 +1069,8 @@ function App() {
   const startChampionGroups = useMemo(() => [1, 2, 3].map(cost => ({ cost, champions: getAllChampions().filter(champion => Number(champion.cost) === cost).sort((a, b) => a.name.localeCompare(b.name, 'fr')) })).filter(group => group.champions.length), [catalogue])
   const selectedStartKeys = useMemo(() => new Set(startChampions.map(normalizeOptionKey)), [startChampions])
   const [details, setDetails] = useState<Record<string, CompDetails>>({})
+  const detailsRef = useRef(details)
+  detailsRef.current = details
   const [detailLoading, setDetailLoading] = useState<string | null>(null)
   const [detailErrors, setDetailErrors] = useState<Record<string, string>>({})
   const [patch, setPatch] = useState('—')
@@ -1133,7 +1135,7 @@ function App() {
         const index = cursor++
         if (index >= comps.length) return
         const comp = comps[index]
-        if (details[comp.id]) continue
+        if (detailsRef.current[comp.id]) continue
         try {
           const result = await fetchCompDetails(comp.id, comp.clusterId)
           if (active) setDetails(previous => ({ ...previous, [comp.id]: result }))

@@ -212,7 +212,9 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
 
   const rows = Object.entries(clusterRows as Record<string, any>).flatMap(([id, cluster]) => {
     const game = Array.isArray(games[id]) ? games[id][0] : undefined
-    const places = placementRows.get(id) ?? []
+    // MetaTFT returns 8 placement buckets followed by a ninth total-count value.
+    // Exclude that summary value from all metrics to avoid double-counting games.
+    const places = (placementRows.get(id) ?? []).slice(0, 8)
     const countFromPlacements = places.reduce((sum, value) => sum + value, 0)
     const count = countFromPlacements || asNumber(game?.count) || 0
     const avgFromPlacements = countFromPlacements ? places.reduce((sum, value, index) => sum + value * (index + 1), 0) / countFromPlacements : undefined

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   sync-assets:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.modified, 'scripts/sync-assets.mjs') || contains(github.event.head_commit.added, 'scripts/sync-assets.mjs') || contains(github.event.head_commit.modified, 'package.json'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -30,7 +30,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/assets
+          git add public/assets package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "chore(assets): sync TFT catalogue and icons"
             git push origin main
@@ -45,11 +45,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - run: npm install --no-audit --no-fund
+          cache: npm
+      - run: npm ci --no-audit --no-fund
       - name: Unit tests
         run: npm test
       - name: TypeScript and production build

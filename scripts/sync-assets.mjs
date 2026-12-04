@@ -1,5 +1,6 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import sharp from 'sharp'
 
 const ROOT = process.cwd()
 const OUT = path.join(ROOT, 'public', 'assets')
@@ -36,12 +37,21 @@ async function downloadImage(candidates, targetBase) {
       if (!type.startsWith('image/')) continue
       const bytes = new Uint8Array(await response.arrayBuffer())
       if (bytes.length < 100) continue
-      const extension = extensionFor(type)
+
+      // Keep native images when WebP does not make them smaller. This avoids
+      // inflating tiny trait icons and preserves transparency in both formats.
+      const webp = await sharp(bytes)
+        .rotate()
+        .resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 82, effort: 5 })
+        .toBuffer()
+      const useWebp = webp.length < bytes.length
+      const extension = useWebp ? 'webp' : extensionFor(type)
       const target = targetBase + '.' + extension
-      await writeFile(target, bytes)
+      await writeFile(target, useWebp ? webp : bytes)
       return '/' + path.relative(ROOT, target).replaceAll(path.sep, '/').replace(/^public\//, '')
     } catch (error) {
-      // Continue with the next URL; a missing MetaTFT mirror should not block CDragon.
+      // Continue with the next URL; a missing mirror or unsupported image should not block fallback.
     }
   }
   return undefined
@@ -117,7 +127,6 @@ await mapLimit(championRows, 10, async row => {
   const champ = row.champ
   const key = safe(champ.apiName)
   const target = path.join(OUT, 'champions', key)
-  // Match MetaTFT artwork to the champion's actual set; then use CommunityDragon as fallback.
   const metaTftImage = 'https://cdn.metatft.com/file/metatft/championsplashes/tft' + (row.setNumber || setNumber || '') + '_' + slug(champ.name) + '.png'
   const image = await downloadImage([
     metaTftImage,
@@ -170,6 +179,24 @@ await writeFile(path.join(OUT, 'catalog.json'), JSON.stringify({
   items,
 }, null, 2))
 
+const referencedAssets = new Set([
+  ...Object.values(champions).map(entry => entry.image),
+  ...Object.values(traits).map(entry => entry.image),
+  ...Object.values(items).map(entry => entry.image),
+].filter(Boolean))
+
+let removedAssets = 0
+for (const directory of directories) {
+  const directoryPath = path.join(OUT, directory)
+  for (const filename of await readdir(directoryPath)) {
+    const publicPath = `/assets/${directory}/${filename}`
+    if (referencedAssets.has(publicPath)) continue
+    await rm(path.join(directoryPath, filename), { force: true })
+    removedAssets++
+  }
+}
+
 console.log(`Set: ${setKey || setData.mutator || setData.number}`)
 console.log(`Champions: ${Object.keys(champions).length}/${championRows.length} · traits: ${Object.keys(traits).length}/${traitRows.length} · items: ${Object.keys(items).length}/${itemRows.length}`)
 console.log(`Éléments sans image : champions ${missingChampions} (${missingChampionNames.join(', ')}), traits ${missingTraits}, objets ${missingItems}`)
+console.log(`Assets obsolètes supprimés : ${removedAssets}`)

@@ -545,3 +545,31 @@
   .tft-option-play{padding:6px 9px}
   .tft-playing-banner{align-items:flex-start;flex-direction:column}
 }
+
+/* Compact composition rows without resizing champion portraits or item icons. */
+.tft-comp-main{min-height:174px;padding:13px 20px}
+.tft-champions-column{gap:9px;padding:2px 0}
+.tft-champions-column .tft-traits{gap:4px}
+.tft-champions-column .tft-trait{min-height:22px;padding:1px 6px}
+.tft-champions-column .tft-units{gap:10px 4px}
+.tft-champion-card{padding:1px 2px 0}
+.tft-champion-name{margin-top:15px;line-height:1.25}
+.tft-details{padding:0}
+.tft-detail-panel{padding:14px 18px 18px}
+.tft-detail-grid{gap:6px 10px}
+.tft-detail-unit{gap:7px;padding:4px}
+@media(max-width:1450px){
+  .tft-comp-main{padding:12px 16px}
+  .tft-champions-column .tft-units{gap:9px 4px}
+}
+@media(max-width:1050px){
+  .tft-comp-main{padding:11px 12px}
+  .tft-champions-column .tft-units{gap:9px 3px}
+}
+@media(max-width:760px){
+  .tft-comp-main{padding:12px}
+  .tft-champions-column{gap:8px}
+  .tft-champions-column .tft-units{gap:10px 4px}
+  .tft-detail-panel{padding:12px}
+}
+

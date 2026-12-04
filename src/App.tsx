@@ -249,6 +249,65 @@ function getLevelOptionBoards(details: CompDetails | undefined, comp: Comp, leve
   return [...unique.values()].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.count ?? 0) - (a.count ?? 0)).slice(0, 3)
 }
 
+type PositioningEntry = { cell: string; count?: number }
+
+function getChampionPositioning(details: CompDetails, comp: Comp) {
+  const positionUnits = (details.positioning?.units ?? {}) as Record<string, { positions?: PositioningEntry[] }>
+  return comp.units.flatMap(unit => {
+    const data = positionUnits[unit.apiName]
+      ?? Object.entries(positionUnits).find(([id]) => normalizeOptionKey(id) === normalizeOptionKey(unit.apiName))?.[1]
+    const positions = Array.isArray(data?.positions) ? data.positions : []
+    const best = [...positions]
+      .filter(entry => /^cell_?\d+$/i.test(String(entry.cell ?? '')))
+      .sort((left, right) => Number(right.count ?? 0) - Number(left.count ?? 0))[0]
+    if (!best) return []
+    const cell = Number(String(best.cell).match(/\d+/)?.[0])
+    if (!Number.isInteger(cell) || cell < 0 || cell > 27) return []
+    return [{ unit, cell, count: Number(best.count ?? 0) }]
+  })
+}
+
+function CompPositioningBoard({ comp, details }: { comp: Comp; details: CompDetails }) {
+  const placements = getChampionPositioning(details, comp)
+  const byCell = new Map<number, typeof placements>()
+  for (const placement of placements) byCell.set(placement.cell, [...(byCell.get(placement.cell) ?? []), placement])
+  return (
+    <section className="tft-detail-section tft-positioning-section">
+      <div className="tft-section-heading">
+        <h3>Positionnement</h3>
+        <span>{placements.length}/{comp.units.length} champions</span>
+      </div>
+      {placements.length > 0 ? (
+        <div className="tft-positioning-scroll">
+          <div className="tft-positioning-board" role="img" aria-label="Plateau hexagonal avec les positions les plus jouées de chaque champion">
+            {[0, 1, 2, 3].map(row => (
+              <div className="tft-positioning-row" key={row}>
+                {Array.from({ length: 7 }, (_, column) => {
+                  const cell = row * 7 + column
+                  const units = byCell.get(cell) ?? []
+                  return (
+                    <div className={units.length ? 'tft-positioning-hex is-occupied' : 'tft-positioning-hex'} key={cell} title={units.map(entry => entry.unit.name + ' · ' + entry.count.toLocaleString('fr-FR') + ' parties').join('\n') || 'Case ' + (cell + 1)}>
+                      {units.map(entry => (
+                        <span className="tft-positioning-unit" key={entry.unit.apiName}>
+                          {entry.unit.image && <img src={entry.unit.image} alt="" loading="lazy" />}
+                          <small>{entry.unit.name}</small>
+                        </span>
+                      ))}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+          <div className="tft-positioning-legend">Position la plus fréquente observée pour chaque champion</div>
+        </div>
+      ) : (
+        <div className="tft-positioning-empty">Aucune donnée de positionnement disponible pour cette composition.</div>
+      )}
+    </section>
+  )
+}
+
 type CompOptionsPanelProps = { comp: Comp; details: CompDetails | undefined }
 
 function CompOptionsPanel({ comp, details, onPlay }: CompOptionsPanelProps & { onPlay: () => void }) {
@@ -511,8 +570,9 @@ function CompDetailsTabs({ comp, details, loading, error, comps, onPlay }: CompD
               </div>
               <CompOptionsPanel comp={comp} details={details} onPlay={onPlay} />
             </section>
-
-            
+            <aside className="tft-quick-side">
+              <CompPositioningBoard comp={comp} details={details} />
+            </aside>
           </div>
         )}
 

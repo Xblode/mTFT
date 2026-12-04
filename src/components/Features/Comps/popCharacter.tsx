@@ -3,7 +3,16 @@ import { createPortal } from 'react-dom'
 import type { CompDetails, CompUnit, Item, ItemBuildStat, UnitItemStat } from '../../../api/metatft'
 import { getItem } from '../../../api/metatft'
 
-export type ItemDisplayMode = 'recommended' | 'best' | 'carries' | 'all' | 'none'
+export type ItemDisplayMode = 'recommended' | 'best' | 'all' | 'none'
+export type ItemCategory = 'normal' | 'radiant' | 'artifact' | 'emblem'
+
+function itemCategory(item: Item): ItemCategory {
+  const key = (item.apiName + ' ' + item.name).toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (key.includes('artifact') || key.includes('ornn')) return 'artifact'
+  if (key.includes('emblem')) return 'emblem'
+  if (key.includes('radiant') || key.includes('light')) return 'radiant'
+  return 'normal'
+}
 
 type UnitItemBuild = {
   items: Item[]
@@ -45,14 +54,18 @@ function getUnitItemBuilds(details: CompDetails | null, apiName: string): UnitIt
     .filter((entry): entry is UnitItemBuild => entry !== null)
 }
 
-function getMainItemHolders(details: CompDetails | null, roster: CompUnit[]): Set<string> {
+export function getMainItemHolders(details: CompDetails | null, roster: CompUnit[]): Set<string> {
   const ranked = roster.map(unit => {
     const builds = getUnitItemBuilds(details, unit.apiName)
     const score = builds.reduce((sum, build) => sum + (build.itemPick || 1), 0)
-    return { apiName: unit.apiName, score, hasBuilds: builds.length > 0 }
+    const tankScore = builds.reduce((sum, build) => sum + (build.items.some(item => /warmog|gargoyle|bramble|dragonclaw|redemption|steadfast|sunfire|dclaw|stoneplate|thornmail/i.test(item.apiName + ' ' + item.name)) ? build.itemPick || 1 : 0), 0)
+    return { apiName: unit.apiName, score, tankScore, hasBuilds: builds.length > 0 }
   }).filter(entry => entry.hasBuilds)
     .sort((a, b) => b.score - a.score)
-  return new Set(ranked.slice(0, 2).map(entry => entry.apiName))
+  const carries = ranked.slice(0, 3).map(entry => entry.apiName)
+  const tanks = [...ranked].filter(entry => !carries.includes(entry.apiName) && entry.tankScore > 0)
+    .sort((a, b) => b.tankScore - a.tankScore).slice(0, 2).map(entry => entry.apiName)
+  return new Set([...carries, ...tanks])
 }
 
 export function getDisplayedItems(
@@ -60,30 +73,28 @@ export function getDisplayedItems(
   apiName: string,
   roster: CompUnit[],
   mode: ItemDisplayMode,
+  category: ItemCategory = 'normal',
 ): DisplayedItems {
   if (mode === 'none') return { items: [] }
   const builds = getUnitItemBuilds(details, apiName)
   if (!builds.length) return { items: [] }
+  const filteredBuilds = builds.map(build => ({ ...build, items: build.items.filter(item => itemCategory(item) === category) })).filter(build => build.items.length)
+  if (!filteredBuilds.length) return { items: [] }
 
-  if (mode === 'carries' && !getMainItemHolders(details, roster).has(apiName)) return { items: [] }
-
-  if (mode === 'all') {
+  if (mode === 'all' || mode === 'recommended') {
     const scores = new Map<string, { item: Item; score: number }>()
-    for (const build of builds) {
+    for (const build of filteredBuilds) {
       for (const item of build.items) {
         const current = scores.get(item.apiName)
         if (current) current.score += build.itemPick || 1
         else scores.set(item.apiName, { item, score: build.itemPick || 1 })
       }
     }
-    return {
-      items: [...scores.values()].sort((a, b) => b.score - a.score).slice(0, 3).map(entry => entry.item),
-    }
+    return { items: [...scores.values()].sort((a, b) => b.score - a.score).slice(0, mode === 'recommended' ? 3 : 5).map(entry => entry.item) }
   }
 
-  const sorted = [...builds].sort((a, b) => mode === 'best'
-    ? (a.avg ?? Number.POSITIVE_INFINITY) - (b.avg ?? Number.POSITIVE_INFINITY) || b.itemPick - a.itemPick
-    : b.itemPick - a.itemPick || (a.avg ?? Number.POSITIVE_INFINITY) - (b.avg ?? Number.POSITIVE_INFINITY))
+  const sorted = [...filteredBuilds].sort((a, b) =>
+    (a.avg ?? Number.POSITIVE_INFINITY) - (b.avg ?? Number.POSITIVE_INFINITY) || b.itemPick - a.itemPick)
   const selected = sorted[0]
   return selected ? { items: selected.items.slice(0, 3), avg: selected.avg, itemPick: selected.itemPick } : { items: [] }
 }

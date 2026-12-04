@@ -522,3 +522,26 @@
 .tft-trait-performance-heading span{margin-left:auto;color:var(--t3);font-size:10px;font-variant-numeric:tabular-nums}
 .tft-trait-performance-levels{display:flex;flex-wrap:wrap;gap:5px}
 .tft-trait-performance-levels span{padding:4px 6px;border:1px solid var(--line);border-radius:4px;color:var(--t2);font-size:9px;font-variant-numeric:tabular-nums}
+
+
+/* Play a selected composition without the noise of the full tier list. */
+.tft-option-play{
+  align-self:center;flex:none;border:1px solid var(--sel-line);border-radius:5px;
+  padding:7px 13px;background:var(--sel-bg);color:var(--sel-text);font:inherit;
+  font-size:12px;font-weight:700;cursor:pointer;transition:background .15s ease,border-color .15s ease;
+}
+.tft-option-play:hover{background:var(--sel-line);color:#fff}
+.tft-playing-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:0 0 12px;padding:10px 12px;border:1px solid var(--sel-line);
+  border-radius:6px;background:var(--sel-bg);color:var(--text);
+}
+.tft-playing-banner button{
+  flex:none;border:1px solid var(--border);border-radius:5px;padding:6px 10px;
+  background:var(--surface);color:var(--text);font:inherit;font-size:12px;cursor:pointer;
+}
+.tft-playing-banner button:hover{border-color:var(--sel-line)}
+@media(max-width:700px){
+  .tft-option-play{padding:6px 9px}
+  .tft-playing-banner{align-items:flex-start;flex-direction:column}
+}

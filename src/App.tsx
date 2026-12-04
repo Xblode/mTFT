@@ -251,7 +251,7 @@ function getLevelOptionBoards(details: CompDetails | undefined, comp: Comp, leve
 
 type CompOptionsPanelProps = { comp: Comp; details: CompDetails | undefined }
 
-function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
+function CompOptionsPanel({ comp, details, onPlay }: CompOptionsPanelProps & { onPlay: () => void }) {
   const [active, setActive] = useState<'early' | '7' | '8' | '9' | '10' | '11' | 'custom'>('early')
   const [focusedEarlyLevel, setFocusedEarlyLevel] = useState(4)
   const earlyBoards = getEarlyOptionBoards(details, comp)
@@ -290,6 +290,9 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
         {board.avgPlacement != null && <span><strong>{board.avgPlacement.toFixed(2)}</strong><small>Placement moyen final</small></span>}
         {board.count != null && <span><strong>{board.count.toLocaleString('fr-FR')}</strong><small>Parties</small></span>}
       </div>
+      <button className="tft-option-play" type="button" onClick={event => { event.stopPropagation(); onPlay() }}>
+        Jouer
+      </button>
     </div>
   )
 
@@ -446,7 +449,7 @@ function getUnitBestBuilds(details: CompDetails | undefined, apiName: string) {
     .slice(0, 3)
 }
 
-function CompDetailsTabs({ comp, details, loading, error, comps }: CompDetailsTabsProps) {
+function CompDetailsTabs({ comp, details, loading, error, comps, onPlay }: CompDetailsTabsProps & { onPlay: () => void }) {
   const [activeTab, setActiveTab] = useState<CompDetailTab>('options')
   const [compAugments, setCompAugments] = useState<CompAugmentTierData | null>(null)
   const [compAugmentLoading, setCompAugmentLoading] = useState(false)
@@ -522,7 +525,7 @@ function CompDetailsTabs({ comp, details, loading, error, comps }: CompDetailsTa
                 <h3>Composition finale</h3>
                 <span>{comp.units.length} unités</span>
               </div>
-              <CompOptionsPanel comp={comp} details={details} />
+              <CompOptionsPanel comp={comp} details={details} onPlay={onPlay} />
             </section>
 
             <div className="tft-quick-side">
@@ -1027,6 +1030,7 @@ function App() {
   const [showExtraFilters, setShowExtraFilters] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [expanded, setExpanded] = useState<string | null>(null)
+  const [playingCompId, setPlayingCompId] = useState<string | null>(null)
   const [details, setDetails] = useState<Record<string, CompDetails>>({})
   const [detailLoading, setDetailLoading] = useState<string | null>(null)
   const [detailErrors, setDetailErrors] = useState<Record<string, string>>({})
@@ -1079,6 +1083,7 @@ function App() {
 
   const visible = useMemo(() => {
     const filtered = comps.filter(comp => {
+      if (playingCompId && comp.id !== playingCompId) return false;
       const text = (comp.name + ' ' + comp.units.map(u => u.name).join(' ') + ' ' + comp.traits.join(' ')).toLowerCase()
       return text.includes(query.toLowerCase()) && comp.games >= Number(minGames) &&
         (unitCount === 'all' || comp.units.length === Number(unitCount))
@@ -1091,7 +1096,7 @@ function App() {
         : b.games - a.games
       return ascending ? result : -result
     })
-  }, [comps, query, sort, ascending, minGames, unitCount])
+  }, [comps, query, sort, ascending, minGames, unitCount, playingCompId])
 
   async function toggleComp(comp: Comp) {
     if (expanded === comp.id) { setExpanded(null); return }
@@ -1314,6 +1319,7 @@ function App() {
                   loading={detailLoading === comp.id}
                   error={detailErrors[comp.id]}
                   comps={comps}
+                  onPlay={() => { setPlayingCompId(comp.id); setExpanded(comp.id) }}
                 />
               )}
             </article>

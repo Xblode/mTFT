@@ -25,6 +25,9 @@ jobs:
       - name: Probe MetaTFT data contracts
         if: github.event_name == 'push'
         run: node scripts/probe-metatft.mjs
+      - name: Probe MetaTFT secondary APIs
+        if: github.event_name == 'push'
+        run: node scripts/probe-metatft-secondary.mjs
       - name: Build
         run: npm run build
       - name: Commit downloaded assets

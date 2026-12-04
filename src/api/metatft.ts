@@ -129,6 +129,7 @@ function asNumber(value: unknown): number | undefined {
 
 let itemCatalog: Map<string, Item> = new Map()
 let championCatalog: Map<string, Champion> = new Map()
+let activeChampionKeys = new Set<string>()
 const compDetailsRequests = new Map<string, Promise<CompDetails>>()
 
 export type CatalogSource = 'communitydragon' | 'local'
@@ -190,6 +191,8 @@ export async function fetchCurrentComps(filters: CompFilters = { queue: '1100', 
   // On crée des alias normalisés pour ne pas afficher les IDs bruts dans l'interface.
   const catalogSets = setData ? [setData, ...setEntries.filter((entry: any) => entry !== setData)] : setEntries
   const normalizeGameKey = (value: unknown) => normalizeTftId(value)
+  const activeSetChampions = Array.isArray(setData?.champions) ? setData.champions : Object.values(localCatalog.champions ?? {})
+  activeChampionKeys = new Set(activeSetChampions.flatMap((champion: any) => [champion?.apiName, champion?.name, champion?.characterName].map(normalizeGameKey)).filter(Boolean))
   const readableId = (value: unknown) => String(value ?? '')
     .replace(/^DA_/i, '')
     .replace(/^TFT(?:Set)?\d*_?/i, '')
@@ -449,7 +452,7 @@ export function fetchCompDetails(compId: string, clusterId: string): Promise<Com
 
 export function getAllChampions(): Champion[] {
   return [...new Set(championCatalog.values())]
-    .filter(champion => Number(champion.cost) >= 1 && Number(champion.cost) <= 7 && (champion.traits?.length ?? 0) > 0)
+    .filter(champion => Number(champion.cost) >= 1 && Number(champion.cost) <= 7 && (champion.traits?.length ?? 0) > 0 && activeChampionKeys.has(normalizeTftId(champion.apiName)))
     .sort((a, b) => Number(a.cost ?? 0) - Number(b.cost ?? 0) || a.name.localeCompare(b.name, 'fr'))
 }
 

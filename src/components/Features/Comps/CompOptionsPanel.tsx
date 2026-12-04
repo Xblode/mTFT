@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { getChampion, type Comp, type CompDetails } from '../../../api/metatft';
-import { Ico } from '../../../Ico';
 import { normalizeTftIdWithoutNumbers as normalizeOptionKey } from '../../../shared/utils/tftIds';
 
 type CompOptionUnit = { apiName: string; name: string; image?: string }

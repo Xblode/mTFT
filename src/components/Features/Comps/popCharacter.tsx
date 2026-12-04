@@ -9,7 +9,7 @@ export type ItemCategory = 'normal' | 'radiant' | 'artifact' | 'emblem'
 function itemCategory(item: Item): ItemCategory {
   const key = (item.apiName + ' ' + item.name).toLowerCase().replace(/[^a-z0-9]/g, '')
   if (key.includes('artifact') || key.includes('ornn')) return 'artifact'
-  if (key.includes('emblem')) return 'emblem'
+  if (key.includes('emblem') || key.includes('traititem')) return 'emblem'
   if (key.includes('radiant') || key.includes('light')) return 'radiant'
   return 'normal'
 }
@@ -71,7 +71,6 @@ export function getMainItemHolders(details: CompDetails | null, roster: CompUnit
 export function getDisplayedItems(
   details: CompDetails | null,
   apiName: string,
-  roster: CompUnit[],
   mode: ItemDisplayMode,
   category: ItemCategory = 'normal',
 ): DisplayedItems {
@@ -193,9 +192,9 @@ export function PopCharacter({
   const tiers = stats?.tiers ?? []
   const isCarry = getMainItemHolders(details, roster).has(unit.apiName)
   const builds = getUnitItemBuilds(details, unit.apiName)
-  const recommendedItems = getDisplayedItems(details, unit.apiName, roster, 'all', 'normal').items.slice(0, 5)
-  const emblemItems = getDisplayedItems(details, unit.apiName, roster, 'all', 'emblem').items.slice(0, 3)
-  const artifactItems = getDisplayedItems(details, unit.apiName, roster, 'all', 'artifact').items.slice(0, 3)
+  const recommendedItems = getDisplayedItems(details, unit.apiName, 'all', 'normal').items.slice(0, 5)
+  const emblemItems = getDisplayedItems(details, unit.apiName, 'all', 'emblem').items.slice(0, 3)
+  const artifactItems = getDisplayedItems(details, unit.apiName, 'all', 'artifact').items.slice(0, 3)
   const best = [...builds].map(build => ({ ...build, items: build.items.filter(item => itemCategory(item) === 'normal') }))
     .filter(build => build.items.length).sort((a, b) => (a.avg ?? 99) - (b.avg ?? 99) || b.itemPick - a.itemPick)[0]
   const traits = unit.traitItems?.length

@@ -6,6 +6,9 @@ export type GlobalUnitStat = { unit: string; count: number; place: number; avg: 
 export type GlobalItemStat = { itemName: string; count: number; place: number; avg: number; pick: number; units: { unit: string }[] }
 export type GlobalTftOverview = { units: Record<string, GlobalUnitStat>; itemNames: Record<string, GlobalItemStat>; updated?: number; tft_set?: string }
 export type AugmentTierGroup = { label: string; color?: string; content: { id: string; type: string }[] }
+export type CompAugmentTierEntry = { id: string; tier: string }
+export type CompAugmentTierData = { augments: CompAugmentTierEntry[]; gods?: { id: string; tier?: string }[]; source_title?: string; distance?: number }
+export type CompAugmentTierResponse = Record<string, CompAugmentTierData>
 export type AugmentTierList = { content?: { content?: { tierList?: AugmentTierGroup[]; notes?: Record<string, string>; tags?: Record<string, string> }; author?: { gameName?: string; tagLine?: string } }; tft_set?: string; updated?: number }
 export type PublicProfileMatch = { placement: number; riot_match_id: string; match_timestamp: number; queue_id: number; tft_set: string; patch?: string; game_duration: number; summary?: { level?: number; units?: { character_id: string; tier: number; itemNames: string[] }[]; augments?: string[]; traits?: string[]; player_rating?: string } }
 export type PublicProfile = { summoner?: { riot_id?: string; summoner_region?: string; is_profile_hidden?: boolean }; ranked?: { num_games?: number; rating_text?: string; peak_rating?: string }; matches?: PublicProfileMatch[] }
@@ -24,6 +27,7 @@ const DDRAGON = 'https://ddragon.leagueoflegends.com/cdn'
 let riotCatalogRequest: Promise<{ version: string; champions: Champion[]; items: Item[]; traits: Trait[]; augments: Augment[] }> | null = null
 let globalOverviewRequest: Promise<GlobalTftOverview> | null = null
 let augmentTierListRequest: Promise<AugmentTierList> | null = null
+const compAugmentTierRequests = new Map<string, Promise<CompAugmentTierResponse>>()
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { headers: { Accept: 'application/json, text/plain, */*' } })
@@ -98,6 +102,15 @@ export async function fetchGlobalTftOverview(): Promise<GlobalTftOverview> {
 export async function fetchAugmentTierList(): Promise<AugmentTierList> {
   if (!augmentTierListRequest) augmentTierListRequest = getJson<AugmentTierList>(`${STAT_API}/augments_tiers`).catch(error => { augmentTierListRequest = null; throw error })
   return augmentTierListRequest
+}
+
+export async function fetchCompAugmentTiers(clusterId: string): Promise<CompAugmentTierResponse> {
+  const cached = compAugmentTierRequests.get(clusterId)
+  if (cached) return cached
+  const request = getJson<CompAugmentTierResponse>(`${API}/comp_augment_tiers?cluster_id=${encodeURIComponent(clusterId)}`)
+  compAugmentTierRequests.set(clusterId, request)
+  request.catch(() => { if (compAugmentTierRequests.get(clusterId) === request) compAugmentTierRequests.delete(clusterId) })
+  return request
 }
 
 export async function fetchPublicProfile(region: string, riotId: string, setKey = 'TFTSet19'): Promise<PublicProfile> {

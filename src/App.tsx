@@ -1063,6 +1063,11 @@ function App() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [playingCompId, setPlayingCompId] = useState<string | null>(null)
+  const [startChampions, setStartChampions] = useState<string[]>([])
+  const [startFilterLoading, setStartFilterLoading] = useState(false)
+  const [startFilterErrors, setStartFilterErrors] = useState(0)
+  const startChampionGroups = useMemo(() => [1, 2, 3].map(cost => ({ cost, champions: getAllChampions().filter(champion => Number(champion.cost) === cost).sort((a, b) => a.name.localeCompare(b.name, 'fr')) })).filter(group => group.champions.length), [catalogue])
+  const selectedStartKeys = useMemo(() => new Set(startChampions.map(normalizeOptionKey)), [startChampions])
   const [details, setDetails] = useState<Record<string, CompDetails>>({})
   const [detailLoading, setDetailLoading] = useState<string | null>(null)
   const [detailErrors, setDetailErrors] = useState<Record<string, string>>({})
@@ -1113,12 +1118,45 @@ function App() {
     }
   }, [page, overview, augmentTierList])
 
+  useEffect(() => {
+    if (page !== 'comps' || selectedStartKeys.size === 0 || comps.length === 0) {
+      setStartFilterLoading(false)
+      setStartFilterErrors(0)
+      return
+    }
+    let active = true
+    let cursor = 0
+    let errors = 0
+    setStartFilterLoading(true)
+    const worker = async () => {
+      while (active) {
+        const index = cursor++
+        if (index >= comps.length) return
+        const comp = comps[index]
+        if (details[comp.id]) continue
+        try {
+          const result = await fetchCompDetails(comp.id, comp.clusterId)
+          if (active) setDetails(previous => ({ ...previous, [comp.id]: result }))
+        } catch { errors += 1 }
+      }
+    }
+    Promise.all(Array.from({ length: Math.min(4, comps.length) }, () => worker())).finally(() => {
+      if (active) { setStartFilterErrors(errors); setStartFilterLoading(false) }
+    })
+    return () => { active = false }
+  }, [page, selectedStartKeys, comps])
+
   const visible = useMemo(() => {
     const filtered = comps.filter(comp => {
       if (playingCompId && comp.id !== playingCompId) return false;
       const text = (comp.name + ' ' + comp.units.map(u => u.name).join(' ') + ' ' + comp.traits.join(' ')).toLowerCase()
-      return text.includes(query.toLowerCase()) && comp.games >= Number(minGames) &&
-        (unitCount === 'all' || comp.units.length === Number(unitCount))
+      if (!text.includes(query.toLowerCase()) || comp.games < Number(minGames) ||
+        (unitCount !== 'all' && comp.units.length !== Number(unitCount))) return false
+      if (selectedStartKeys.size > 0) {
+        const boards = getEarlyOptionBoards(details[comp.id], comp)
+        return boards.some(board => [...selectedStartKeys].every(key => board.units.some(unit => normalizeOptionKey(unit.apiName) === key)))
+      }
+      return true
     })
     return filtered.sort((a, b) => {
       const result = sort === 'placement' ? a.avgPlacement - b.avgPlacement
@@ -1128,7 +1166,7 @@ function App() {
         : b.games - a.games
       return ascending ? result : -result
     })
-  }, [comps, query, sort, ascending, minGames, unitCount, playingCompId])
+  }, [comps, query, sort, ascending, minGames, unitCount, playingCompId, selectedStartKeys, details])
 
   async function toggleComp(comp: Comp) {
     if (expanded === comp.id) { setExpanded(null); return }
@@ -1230,6 +1268,21 @@ function App() {
             <div className="tft-eyebrow">TEAMFIGHT TACTICS <Badge variant="ghost">Set actif</Badge></div>
             <h1>{pageTitles[page].title}</h1>
             <p className="tft-subtitle">{pageTitles[page].subtitle}</p>
+            {page === 'comps' && <div className="tft-start-picker" aria-label="Champions obtenus en début de partie">
+              <span className="tft-start-picker-label">Mes drops</span>
+              <div className="tft-start-picker-groups">
+                {startChampionGroups.map(group => <div className="tft-start-picker-group" key={group.cost}>
+                  <span className="tft-start-picker-cost">{group.cost} PO</span>
+                  {group.champions.map(champion => {
+                    const selected = startChampions.includes(champion.apiName)
+                    return <button type="button" key={champion.apiName} className={selected ? 'tft-start-champion is-selected cost-' + group.cost : 'tft-start-champion cost-' + group.cost} aria-pressed={selected} title={champion.name + ' · ' + group.cost + ' PO'} onClick={() => setStartChampions(current => selected ? current.filter(id => id !== champion.apiName) : [...current, champion.apiName])}>
+                      {champion.image ? <img src={champion.image} alt={champion.name} loading="lazy" /> : <span>{champion.name.slice(0, 1)}</span>}
+                    </button>
+                  })}
+                </div>)}
+              </div>
+              {startChampions.length > 0 && <><span className="tft-start-picker-count">{startChampions.length} sélectionné{startChampions.length > 1 ? 's' : ''}</span><button type="button" className="tft-start-picker-clear" onClick={() => setStartChampions([])}>Effacer</button></>}
+            </div>}
           </div>
           <div className="tft-facts">
             {page === 'comps' ? <>
@@ -1328,7 +1381,10 @@ function App() {
         {state === 'loading' && <div className="tft-state"><Ico name="refresh" /><h2>Récupération des données</h2><p>Connexion à MetaTFT et aux catalogues Riot Data Dragon / CommunityDragon…</p></div>}
         {state === 'error' && <div className="tft-state"><Ico name="alert" /><h2>Source indisponible</h2><p>{error}</p><Button variant="sm" title="Réessayer le chargement" onClick={() => setRefreshKey(v => v + 1)}>Réessayer</Button></div>}
         {state === 'empty' && <div className="tft-state"><Ico name="info" /><h2>Aucune composition reçue</h2><p>MetaTFT n’a retourné aucune composition pour le set courant.</p></div>}
-        {state === 'ready' && visible.length === 0 && <div className="tft-state"><Ico name="search" /><h2>Aucun résultat</h2><p>Essaie un autre terme de recherche.</p></div>}
+        {state === 'ready' && startChampions.length > 0 && startFilterLoading && <div className="tft-state"><Ico name="refresh" /><h2>Analyse des compositions de début de partie</h2><p>Recherche les boards contenant tous les champions sélectionnés…</p></div>}
+        {state === 'ready' && startChampions.length > 0 && !startFilterLoading && startFilterErrors > 0 && <div className="tft-builder-note">{startFilterErrors} composition(s) n’ont pas pu être analysées ; les résultats disponibles sont affichés.</div>}
+        {state === 'ready' && startChampions.length > 0 && !startFilterLoading && visible.length === 0 && <div className="tft-state"><Ico name="search" /><h2>Aucune composition de départ correspondante</h2><p>Aucun board de début de partie ne contient tous les champions sélectionnés.</p></div>}
+        {state === 'ready' && startChampions.length === 0 && visible.length === 0 && <div className="tft-state"><Ico name="search" /><h2>Aucun résultat</h2><p>Essaie un autre terme de recherche.</p></div>}
         {state === 'ready' && visible.map((comp, index) => {
           const compDetails = details[comp.id]
           return (

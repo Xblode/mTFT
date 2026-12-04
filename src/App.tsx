@@ -1334,7 +1334,7 @@ function App() {
                   {group.champions.map(champion => {
                     const selected = startChampions.includes(champion.apiName)
                     const dimmed = startChampions.length > 0 && !selected
-                    return <button type="button" key={champion.apiName} className={'tft-start-champion cost-' + group.cost + (selected ? ' is-selected' : '') + (dimmed ? ' is-dimmed' : '')} aria-pressed={selected} aria-label={champion.name + ' · ' + group.cost + ' PO'} title={champion.name} {...tip(champion.name)} onClick={() => setStartChampions(current => selected ? current.filter(id => id !== champion.apiName) : [...current, champion.apiName])}>
+                    return <button type="button" key={champion.apiName} className={'tft-start-champion cost-' + group.cost + (selected ? ' is-selected' : '') + (dimmed ? ' is-dimmed' : '')} aria-pressed={selected} title={champion.name} {...tip(champion.name)} aria-label={champion.name + ' · ' + group.cost + ' PO'} onClick={() => setStartChampions(current => selected ? current.filter(id => id !== champion.apiName) : [...current, champion.apiName])}>
                       {champion.image ? <img src={champion.image} alt={champion.name} loading="lazy" /> : <span>{champion.name.slice(0, 1)}</span>}
                     </button>
                   })}

@@ -220,9 +220,11 @@ function collectOptionBoards(source: any, comp: Comp, inheritedLevel?: number, d
 
 function getEarlyOptionBoards(details: CompDetails | undefined, comp: Comp) {
   const source = optionField(details, [
-    'early_options', 'earlyOptions', 'early_game_options', 'earlyGameOptions',
+    'early_options', 'earlyOptions', 'early_options_by_level', 'earlyOptionsByLevel',
+    'early_game_options', 'earlyGameOptions', 'early_level_options', 'earlyLevelOptions',
     'early_boards', 'earlyBoards', 'early_game', 'earlyGame',
-    'early_comps', 'earlyComps', 'early_compositions', 'earlyCompositions',
+    'early_comps', 'earlyComps', 'early_game_comps', 'earlyGameComps',
+    'early_compositions', 'earlyCompositions',
   ])
   const unique = new Map<string, CompOptionBoard>()
   for (const board of collectOptionBoards(source, comp)) {
@@ -325,15 +327,22 @@ function CompOptionsPanel({ comp, details }: CompOptionsPanelProps) {
             ))}
           </div>
           <div className="tft-early-board-list">
-            {earlyBoards.length > 0 ? earlyBoards.map(board => (
-              <div id={comp.id + '-early-level-' + board.level} key={board.id}>
-                {renderBoard(board)}
-              </div>
-            )) : (
-              <div className="tft-option-empty">
-                <span>Les compositions de début de partie (niveaux 4 à 7) ne sont pas présentes dans les données reçues pour cette composition.</span>
-              </div>
-            )}
+            {[4, 5, 6, 7].map(level => {
+              const board = earlyBoards.find(entry => entry.level === level)
+              return (
+                <div id={comp.id + '-early-level-' + level} key={level}>
+                  {board ? renderBoard(board) : (
+                    <div className={focusedEarlyLevel === level ? 'tft-option-row tft-option-row-missing is-focused' : 'tft-option-row tft-option-row-missing'}>
+                      <div className="tft-option-board-main">
+                        <div className="tft-option-level">Niveau {level}</div>
+                        <span className="tft-option-missing-label">Composition non fournie par la source de données</span>
+                      </div>
+                      <div className="tft-option-rate"><strong>—</strong><span>Taux de victoire par round</span></div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
         </div>
       )}

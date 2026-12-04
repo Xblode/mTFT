@@ -322,3 +322,6 @@
   .tft-option-unit-portrait{width:36px;height:36px}
   .tft-option-rate{min-width:80px;padding-left:7px}
 }
+
+.tft-option-row-missing{min-height:72px}
+.tft-option-missing-label{color:var(--t3);font-size:var(--fs-xs)}
